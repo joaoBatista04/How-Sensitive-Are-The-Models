@@ -1,8 +1,0 @@
-=== Sun Nov 22 16:50:11 -03 2026 dataset lfw ===
-1 configurações x 6 ataques x 3 seeds
-version_base="1.1" selects Hydra 1.1 compatibility behavior.
-Hydra 1.4 will remove this compatibility behavior.
-Before upgrading to Hydra 1.4, set version_base="1.3" and test your application.
-See https://hydra.cc/docs/upgrades/1.3_to_1.4/prepare_for_1_4/ for preparation instructions.
-  with hydra.initialize(config_path="config/attack", version_base="1.1"):
-Loading attack configuration joint-optimization-deep-leakage.
