@@ -23,4 +23,4 @@ base:
 
 grids:
   - {dataset: [lfw]}
-  - {dataset: [mnist, cifar100], alpha: [null], arch: [lenet_sigmoid, resnet18]}
+  - {dataset: [cifar100], alpha: [null], arch: [lenet_sigmoid, resnet18]}

@@ -29,7 +29,7 @@ def _resize_uint8(X, size, chunk=5000):
     return out
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=1)  # só o dataset da vez fica na RAM
 def load_dataset(nome, size=32):
     """Devolve (X, y): X uint8 com formato (N, 3, size, size), y long."""
     if nome == "mnist":
@@ -49,7 +49,7 @@ def load_dataset(nome, size=32):
     return _resize_uint8(X.contiguous(), size), y
 
 
-@functools.lru_cache(maxsize=None)
+@functools.lru_cache(maxsize=1)
 def dataset_mean(nome, size=32):
     """Imagem média do dataset, float (3, size, size) em [0, 1]."""
     X, _ = load_dataset(nome, size)
