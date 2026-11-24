@@ -5,6 +5,12 @@ Uso:  .venv/bin/python experiments/analyze.py
 Lê results/e1.csv (limiares e pontos reaproveitados), results/e1_sens.csv (sensibilidade
 desses pontos, se existir) e todos os results/e2_*.csv (um por processo/máquina).
 Grava results/e2_summary.csv e results/figs/e2_curvas.{pdf,png}, e2_mapas.{pdf,png}.
+
+Métrica das figuras: SSIM médio por config (IC 95%). A taxa de sucesso (SSIM acima do limiar
+do E1) fica na tabela e como segunda linha nos mapas: binária, ela zera 43 das 62 configs e
+esconde as diferenças, e o limiar por dataset a torna incomparável entre LFW e CIFAR-100.
+O iDLG com B>1 aparece marcado (marcador vazado / hachura): a regra de rótulo dele infere um
+rótulo só e o repete, então ali a falha é da regra de rótulo, não do vazamento pelo gradiente.
 """
 import glob
 import itertools
@@ -18,13 +24,18 @@ import yaml
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
 
 RES, FIGS = "results", "results/figs"
 ATAQUES = {"idlg": ("iDLG", "#2a78d6"), "ig": ("IG", "#eb6834")}  # cor fixa por ataque
 DATASETS = {"lfw": "LFW", "cifar100": "CIFAR-100"}
+ARCHS = {"lenet_sigmoid": "LeNet", "cnn": "CNN", "resnet18": "ResNet-18"}
 CHAVES = ["dataset", "attack", "arch", "B", "tau", "round"]
 AZUIS = LinearSegmentedColormap.from_list("azul", ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"])
-INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
+INK, MUTED, GRID, SURFACE = "#1f1f1e", "#6b6a64", "#e4e3de", "#ffffff"
+plt.rcParams.update({"font.size": 10, "axes.titlesize": 11, "axes.labelcolor": INK,
+                     "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK})
 
 
 def thresholds(e1):
@@ -61,10 +72,15 @@ def summarize(d):
     linhas = []
     for chave, g in d.groupby(CHAVES):
         lo, hi = wilson_ci(int(g["success"].sum()), len(g))
-        linhas.append(dict(zip(CHAVES, chave), n=len(g), success=g["success"].mean(),
-                           ci_lo=lo, ci_hi=hi, ssim=g["ssim"].mean(),
+        meia = 1.96 * g["ssim"].std(ddof=1) / np.sqrt(len(g)) if len(g) > 1 else np.nan
+        linhas.append(dict(zip(CHAVES, chave), n=len(g),
+                           ssim=g["ssim"].mean(), ssim_lo=g["ssim"].mean() - meia,
+                           ssim_hi=g["ssim"].mean() + meia, lpips=g["lpips"].mean(),
+                           success=g["success"].mean(), success_lo=lo, success_hi=hi,
                            label_acc=g["label_correct"].mean(), source=g["source"].iloc[0]))
-    return pd.DataFrame(linhas)
+    s = pd.DataFrame(linhas)
+    s["rotulo_invalido"] = (s["attack"] == "idlg") & (s["B"] > 1)  # regra de rótulo do iDLG
+    return s
 
 
 def fatia(s, dataset, attack, **fixos):
@@ -74,14 +90,14 @@ def fatia(s, dataset, attack, **fixos):
     return s[m]
 
 
-# Painéis de um fator por vez: (título, coluna variada, valores fixos)
+# Painéis de um fator por vez: (título, coluna variada, valores no eixo, valores fixos).
+# Todos os eixos são categóricos (posições igualmente espaçadas).
 PAINEIS = [
-    ("Tamanho do batch B", "B", dict(arch="lenet_sigmoid", tau=1, round=0)),
-    ("Passos locais τ (B=4)", "tau", dict(arch="lenet_sigmoid", B=4, round=0)),
-    ("Rodada do FL", "round", dict(arch="lenet_sigmoid", B=1, tau=1)),
-    ("Arquitetura", "arch", dict(B=1, tau=1, round=0)),
+    ("Batch B", "B", [1, 4, 16], dict(arch="lenet_sigmoid", tau=1, round=0)),
+    ("Passos locais τ (com B=4)", "tau", [1, 2, 5, 10], dict(arch="lenet_sigmoid", B=4, round=0)),
+    ("Rodada do FL (B=1)", "round", [0, 10, 30], dict(arch="lenet_sigmoid", B=1, tau=1)),
+    ("Arquitetura (B=1)", "arch", list(ARCHS), dict(B=1, tau=1, round=0)),
 ]
-ARCHS = ["lenet_sigmoid", "cnn", "resnet18"]
 
 
 def estilo(ax):
@@ -89,82 +105,105 @@ def estilo(ax):
         ax.spines[lado].set_visible(False)
     for lado in ["left", "bottom"]:
         ax.spines[lado].set_color(MUTED)
-    ax.tick_params(colors=MUTED, labelcolor=INK)
     ax.grid(axis="y", color=GRID, linewidth=0.8)
     ax.set_axisbelow(True)
+    ax.tick_params(labelcolor=INK, length=3)
 
 
-def plot_curvas(s):
-    fig, axes = plt.subplots(2, 4, figsize=(14, 6.2), sharey=True)
+def serie(ax, f, xs, cor, ligar):
+    """Uma série num painel: pontos com IC; vazados (e linha pontilhada) onde o rótulo é inválido."""
+    pts = [(x, r) for x, (_, r) in zip(xs, f.iterrows())]
+    if ligar:
+        for (x0, r0), (x1, r1) in zip(pts, pts[1:]):
+            invalido = r0["rotulo_invalido"] or r1["rotulo_invalido"]
+            ax.plot([x0, x1], [r0["ssim"], r1["ssim"]], color=cor, linewidth=2,
+                    linestyle=":" if invalido else "-", zorder=2)
+    for x, r in pts:
+        ax.plot([x, x], [r["ssim_lo"], r["ssim_hi"]], color=cor, linewidth=1, zorder=2)
+        ax.plot(x, r["ssim"], "o", markersize=8, color=cor, zorder=3,
+                markerfacecolor=SURFACE if r["rotulo_invalido"] else cor,
+                markeredgecolor=cor if r["rotulo_invalido"] else SURFACE, markeredgewidth=1.5)
+        ax.annotate(f"n={int(r['n'])}", (x, r["ssim_lo"]), xytext=(0, -9), textcoords="offset points",
+                    ha="center", va="top", fontsize=7, color=MUTED)
+
+
+def plot_curvas(s, thr):
+    fig, axes = plt.subplots(2, 4, figsize=(15, 7.5), sharey=True, layout="constrained")
     for i, ds in enumerate(DATASETS):
-        for j, (titulo, var, fixos) in enumerate(PAINEIS):
+        for j, (titulo, var, valores, fixos) in enumerate(PAINEIS):
             ax = axes[i, j]
             estilo(ax)
-            for k, (atk, (nome, cor)) in enumerate(ATAQUES.items()):
-                f = fatia(s, ds, atk, **fixos)
-                if var == "arch":  # categórico: pontos lado a lado, sem linha ligando
-                    f = f.set_index("arch").reindex(ARCHS)
-                    x = np.arange(len(ARCHS)) + (k - 0.5) * 0.15
-                    ls = "none"
-                else:
-                    f = f.sort_values(var)
-                    x = f[var].to_numpy()
-                    ls = "-"
-                y = f["success"].to_numpy()
-                err = [y - f["ci_lo"].to_numpy(), f["ci_hi"].to_numpy() - y]
-                ax.errorbar(x, y, yerr=err, color=cor, linestyle=ls, linewidth=2, marker="o",
-                            markersize=7, markeredgecolor="white", markeredgewidth=1.5,
-                            capsize=3, elinewidth=1, label=nome)
-            if var == "arch":
-                ax.set_xticks(range(len(ARCHS)), ["LeNet", "CNN", "ResNet-18"])
-            elif var in ("B", "tau"):
-                ax.set_xscale("log", base=2)
-                vals = sorted(fatia(s, ds, "ig", **fixos)[var].unique())
-                ax.set_xticks(vals, [str(int(v)) for v in vals])
-                ax.minorticks_off()
-            ax.set_ylim(-0.03, 1.03)
+            ax.axhline(thr[ds], color=MUTED, linestyle="--", linewidth=1, zorder=1)
+            for k, (atk, (_, cor)) in enumerate(ATAQUES.items()):
+                f = fatia(s, ds, atk, **fixos).set_index(var).reindex(valores).dropna(subset=["ssim"])
+                pos = [valores.index(v) + (k - 0.5) * 0.12 for v in f.index]  # desloca os ataques
+                serie(ax, f.reset_index(), pos, cor, ligar=(var != "arch"))
+            rotulos = [ARCHS[v] for v in valores] if var == "arch" else [str(v) for v in valores]
+            ax.set_xticks(range(len(valores)), rotulos)
+            ax.set_xlim(-0.5, len(valores) - 0.5)
+            ax.set_ylim(-0.08, 1.0)
             if i == 0:
-                ax.set_title(titulo, color=INK, fontsize=11)
+                ax.set_title(titulo)
             if j == 0:
-                ax.set_ylabel(f"{DATASETS[ds]}\ntaxa de sucesso", color=INK)
-    axes[0, 0].legend(frameon=False, loc="upper right")
-    fig.tight_layout()
+                ax.set_ylabel(f"{DATASETS[ds]}\nSSIM médio")
+                ax.text(len(valores) - 0.55, thr[ds] + 0.015, f"limiar de sucesso ({thr[ds]:.2f})",
+                        ha="right", va="bottom", fontsize=8, color=MUTED)
+    handles = [Line2D([], [], color=c, marker="o", linewidth=2, markeredgecolor=SURFACE, label=n)
+               for n, c in ATAQUES.values()]
+    handles += [Line2D([], [], color=ATAQUES["idlg"][1], marker="o", linestyle=":",
+                       markerfacecolor=SURFACE, label="iDLG com B>1 (rótulo único repetido)"),
+                Line2D([], [], color=MUTED, linestyle="--", label="limiar de sucesso (p95 do acaso, E1)")]
+    fig.legend(handles=handles, loc="outside upper center", ncol=4, frameon=False)
     return fig
 
 
-def heatmap(ax, s, ds, atk, var, fixos, linhas=(1, 4, 16)):
+def heatmap(ax, s, ds, atk, var, cols, fixos, linhas=(1, 4, 16)):
     f = fatia(s, ds, atk, **fixos)
-    cols = sorted(f[var].unique())
-    m = f.pivot_table(index="B", columns=var, values="success").reindex(index=list(linhas), columns=cols)
-    ax.imshow(m.to_numpy(dtype=float), cmap=AZUIS, vmin=0, vmax=1, aspect="auto")
-    for (r, c), v in np.ndenumerate(m.to_numpy(dtype=float)):
+    ssim = f.pivot_table(index="B", columns=var, values="ssim").reindex(index=list(linhas), columns=cols)
+    succ = f.pivot_table(index="B", columns=var, values="success").reindex(index=list(linhas), columns=cols)
+    ax.imshow(ssim.to_numpy(dtype=float), cmap=AZUIS, vmin=0, vmax=1, aspect="auto")
+    for (r, c), v in np.ndenumerate(ssim.to_numpy(dtype=float)):
         if np.isnan(v):
-            ax.text(c, r, "—", ha="center", va="center", color=MUTED)
-        else:
-            ax.text(c, r, f"{v:.0%}", ha="center", va="center", fontsize=9,
-                    color="white" if v > 0.55 else INK)
-    ax.set_xticks(range(len(cols)), [str(int(c)) for c in cols])
+            ax.text(c, r, "não\nrodado", ha="center", va="center", fontsize=7, color=MUTED)
+            continue
+        claro = v > 0.5
+        ax.text(c, r - 0.1, f"{v:.2f}", ha="center", va="center", fontsize=10,
+                color=SURFACE if claro else INK, fontweight="bold")
+        ax.text(c, r + 0.22, f"{succ.iat[r, c]:.0%} suc.", ha="center", va="center", fontsize=7,
+                color=SURFACE if claro else MUTED)
+        if atk == "idlg" and linhas[r] > 1:  # falha da regra de rótulo, não do ataque
+            ax.add_patch(Rectangle((c - 0.5, r - 0.5), 1, 1, fill=False, hatch="///",
+                                   edgecolor=MUTED, linewidth=0, alpha=0.5))
+    ax.set_xticks(range(len(cols)), [str(c) for c in cols])
     ax.set_yticks(range(len(linhas)), [str(b) for b in linhas])
-    ax.set_xlabel("τ" if var == "tau" else "rodada", color=INK)
-    ax.set_ylabel("B", color=INK)
     ax.tick_params(length=0, labelcolor=INK)
     for lado in ax.spines.values():
         lado.set_visible(False)
 
 
 def plot_mapas(s):
-    fig, axes = plt.subplots(2, 4, figsize=(14, 6))
-    mapas = [("tau", dict(arch="lenet_sigmoid", round=0)), ("round", dict(arch="lenet_sigmoid", tau=1))]
+    mapas = [("tau", [1, 2, 5, 10], dict(arch="lenet_sigmoid", round=0), "τ"),
+             ("round", [0, 10, 30], dict(arch="lenet_sigmoid", tau=1), "rodada")]
+    fig, axes = plt.subplots(2, 4, figsize=(15, 7.5), layout="constrained")
     for i, ds in enumerate(DATASETS):
         j = 0
-        for var, fixos in mapas:
+        for var, cols, fixos, nome_var in mapas:
             for atk, (nome, _) in ATAQUES.items():
-                heatmap(axes[i, j], s, ds, atk, var, fixos)
-                titulo = f"{nome}: B × {'τ' if var == 'tau' else 'rodada'}"
-                axes[i, j].set_title(f"{DATASETS[ds]} · {titulo}", color=INK, fontsize=10)
+                ax = axes[i, j]
+                heatmap(ax, s, ds, atk, var, cols, fixos)
+                if i == 0:
+                    ax.set_title(f"{nome} · B × {nome_var}")
+                if i == 1:
+                    ax.set_xlabel(nome_var)
+                if j == 0:
+                    ax.set_ylabel(f"{DATASETS[ds]}\nB")
                 j += 1
     sm = plt.cm.ScalarMappable(cmap=AZUIS, norm=plt.Normalize(0, 1))
-    fig.colorbar(sm, ax=axes, shrink=0.6, label="taxa de sucesso")
+    fig.colorbar(sm, ax=axes, shrink=0.6, label="SSIM médio")
+    fig.text(0.0, -0.03, "Cada célula: SSIM médio (negrito) e taxa de sucesso. Hachura: iDLG com "
+             "B>1, em que a regra de rótulo infere um rótulo só e o repete; a falha ali é do rótulo, "
+             "não do vazamento. \"Não rodado\": B=1 com τ>1 (cortado por custo).",
+             fontsize=8, color=MUTED, ha="left", va="top", wrap=True)
     return fig
 
 
@@ -194,12 +233,13 @@ def main():
     for f in faltam:
         print("  ", dict(zip(CHAVES, f)))
     s.to_csv(f"{RES}/e2_summary.csv", index=False)
-    print(s.round(3).to_string(index=False))
+    cols = CHAVES + ["n", "ssim", "success", "success_lo", "success_hi", "label_acc"]
+    print("\n" + s[cols].round(3).to_string(index=False))
     os.makedirs(FIGS, exist_ok=True)
-    for nome, fig in [("e2_curvas", plot_curvas(s)), ("e2_mapas", plot_mapas(s))]:
+    for nome, fig in [("e2_curvas", plot_curvas(s, thr)), ("e2_mapas", plot_mapas(s))]:
         for ext in ["pdf", "png"]:
-            fig.savefig(f"{FIGS}/{nome}.{ext}", dpi=200, bbox_inches="tight")
-    print(f"Figuras em {FIGS}/")
+            fig.savefig(f"{FIGS}/{nome}.{ext}", dpi=200, bbox_inches="tight", facecolor=SURFACE)
+    print(f"\nFiguras em {FIGS}/")
 
 
 if __name__ == "__main__":
