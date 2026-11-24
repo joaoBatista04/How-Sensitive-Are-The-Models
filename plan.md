@@ -333,6 +333,7 @@ Se a conta não fechar, corte nesta ordem: (1) iterações do ataque, depois de 
 | Formato da atualização com vários passos difícil de encaixar no breaching | E2 (eixo τ) e E3 bloqueados | Resolver na semana 1. Plano B: implementar o Inverting Gradients com `functional_local_update` (perda de cosseno + variação total), só em `attacks.py` |
 | Opacus não aceita BatchNorm | ResNet-18 não treina com DP | GroupNorm na ResNet-18 em todos os experimentos (já previsto em `models.py`) |
 | Extração de rótulos do iDLG só funciona com B=1 | iDLG erra os rótulos com B>1 | Esperado e mantido de propósito (fiel ao artigo); reportar `label_correct` |
+| TF32 ligado por padrão na 4090/5060, ausente na 1650 | Mesma config dá números diferentes conforme a GPU; na ResNet-18 o arredondamento cresce com τ | TF32 desligado em `gia/__init__.py` a partir do E2 (o E1 rodou com o padrão) |
 | Breaching incompatível com PyTorch ≥ 2.7 (exigido pela RTX 5060) | E2 roda só na 4090 e na 1650 (~+50% de tempo de relógio) | Testar o ambiente na 5060 antes da calibração |
 | E3 cross-silo caro demais (128 imagens, τ=20) | E3 não termina a tempo | Cortes acima; em último caso, reduzir n\_local para 64 e dizer isso no artigo |
 | Memória no `update_sensitivity` com τ grande | Estouro de GPU | Menos `n_probes` (ex.: 4) só nesses casos, registrando o valor usado |

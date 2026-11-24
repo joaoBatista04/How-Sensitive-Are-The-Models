@@ -41,14 +41,18 @@ def diff_rel(a, b):
 
 
 def check_functional():
-    print("\n[1] local_train x functional_local_update (n=8, B=4, epochs=3 -> tau=6)")
+    # Em float64 na CPU: testa a lógica sem o arredondamento do float32, que a profundidade
+    # da ResNet-18 amplifica a cada passo (ver --resnet).
+    print("\n[1] local_train x functional_local_update (n=8, B=4, epochs=3 -> tau=6, CPU fp64)")
+    cpu = torch.device("cpu")
     x, y = dados(8)
+    x, y = x.to(cpu, torch.float64), y.to(cpu)
     for arch in ["lenet_sigmoid", "cnn", "resnet18"]:
-        m = modelo(arch)
+        m = modelo(arch).to(cpu, torch.float64)
         a = local_train(build_copy(m), x, y, 4, 3, 0.1)
         b = functional_local_update(m, x, y, 4, 3, 0.1)
         d = diff_rel(a, b)
-        print(f"  {arch:14s} erro relativo = {d:.2e}  {'OK' if d < 1e-4 else 'FALHOU'}")
+        print(f"  {arch:14s} erro relativo = {d:.2e}  {'OK' if d < 1e-10 else 'FALHOU'}")
 
 
 def build_copy(m):
@@ -135,8 +139,9 @@ def check_resnet():
         ("GPU fp32, sem TF32,    tau=6", DEVICE, torch.float32, 3, False),
         ("CPU fp64,              tau=6", torch.device("cpu"), torch.float64, 3, False),
     ]
+    # O gia desliga o TF32 ao ser importado; "padrão" aqui é o padrão do PyTorch (ligado no cuDNN).
     tf32_orig = (torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32)
-    print(f"  TF32 padrão desta máquina: cudnn={tf32_orig[0]} matmul={tf32_orig[1]}")
+    torch.backends.cudnn.allow_tf32 = True
     x0, y0 = dados(8)
     for desc, dev, dtype, epochs, tf32 in casos:
         if dev.type == "cuda" and not torch.cuda.is_available():
@@ -150,7 +155,8 @@ def check_resnet():
         w = {k: v.detach() for k, v in m.named_parameters()}
         escala = (sum(a[k].pow(2).sum() for k in a).sqrt() / sum(w[k].pow(2).sum() for k in w).sqrt()).item()
         print(f"  {desc}  erro relativo = {diff_rel(a, b):.2e}   ||Δw||/||w|| = {escala:.3f}")
-        torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = tf32_orig
+        torch.backends.cudnn.allow_tf32 = True  # volta ao padrão do PyTorch para o próximo caso
+    torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = tf32_orig
 
 
 if __name__ == "__main__":
