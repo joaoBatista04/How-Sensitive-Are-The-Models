@@ -121,8 +121,43 @@ def check_idlg():
         print(f"  tau={epochs:2d}  acerto do rótulo = {certos / 50:.0%}")
 
 
+def check_resnet():
+    """Separa as causas da diferença na ResNet-18: divergência, TF32 ou bug.
+
+    - Se o erro some em float64 na CPU, a versão funcional está certa (não é bug).
+    - Se some na GPU sem TF32, a causa é a precisão TF32 das convoluções.
+    - ||Δw||/||w|| grande (>~1) indica que o treino explodiu e amplificou o arredondamento.
+    """
+    print("\n[5] diagnóstico da ResNet-18 (n=8, B=4)")
+    casos = [  # (descrição, device, dtype, epochs, tf32)
+        ("GPU fp32, TF32 padrão, tau=2", DEVICE, torch.float32, 1, None),
+        ("GPU fp32, TF32 padrão, tau=6", DEVICE, torch.float32, 3, None),
+        ("GPU fp32, sem TF32,    tau=6", DEVICE, torch.float32, 3, False),
+        ("CPU fp64,              tau=6", torch.device("cpu"), torch.float64, 3, False),
+    ]
+    tf32_orig = (torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32)
+    print(f"  TF32 padrão desta máquina: cudnn={tf32_orig[0]} matmul={tf32_orig[1]}")
+    x0, y0 = dados(8)
+    for desc, dev, dtype, epochs, tf32 in casos:
+        if dev.type == "cuda" and not torch.cuda.is_available():
+            continue
+        if tf32 is not None:
+            torch.backends.cudnn.allow_tf32 = torch.backends.cuda.matmul.allow_tf32 = tf32
+        x, y = x0.to(dev, dtype), y0.to(dev)
+        m = modelo("resnet18").to(dev, dtype)
+        a = local_train(build_copy(m), x, y, 4, epochs, 0.1)
+        b = functional_local_update(m, x, y, 4, epochs, 0.1)
+        w = {k: v.detach() for k, v in m.named_parameters()}
+        escala = (sum(a[k].pow(2).sum() for k in a).sqrt() / sum(w[k].pow(2).sum() for k in w).sqrt()).item()
+        print(f"  {desc}  erro relativo = {diff_rel(a, b):.2e}   ||Δw||/||w|| = {escala:.3f}")
+        torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = tf32_orig
+
+
 if __name__ == "__main__":
     print(f"device: {DEVICE}")
+    if "--resnet" in sys.argv:  # só o diagnóstico da ResNet-18
+        check_resnet()
+        sys.exit()
     check_functional()
     check_breaching_multistep()
     check_idlg()
