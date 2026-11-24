@@ -3,3 +3,5 @@ data/
 # Resultados: só os CSVs vão para o git (imagens e logs ficam locais)
 results/*
 !results/*.csv
+__pycache__/
+logs/

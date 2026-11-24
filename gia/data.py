@@ -3,7 +3,9 @@
 Os datasets ficam guardados em uint8 (0-255) para caber na RAM; só as imagens
 sorteadas viram float em [0, 1] (função to_float).
 """
+import fcntl
 import functools
+import os
 
 import numpy as np
 import torch
@@ -32,6 +34,18 @@ def _resize_uint8(X, size, chunk=5000):
 @functools.lru_cache(maxsize=1)  # só o dataset da vez fica na RAM
 def load_dataset(nome, size=32):
     """Devolve (X, y): X uint8 com formato (N, 3, size, size), y long."""
+    # Trava de arquivo: com vários processos começando juntos, só um baixa o dataset e os
+    # outros esperam (sem ela, o fetch_lfw_people quebra com FileExistsError ou corrompe).
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(os.path.join(DATA_DIR, f".{nome}.lock"), "w") as trava:
+        fcntl.flock(trava, fcntl.LOCK_EX)
+        try:
+            return _load_dataset(nome, size)
+        finally:
+            fcntl.flock(trava, fcntl.LOCK_UN)
+
+
+def _load_dataset(nome, size):
     if nome == "mnist":
         ds = torchvision.datasets.MNIST(DATA_DIR, train=True, download=True)
         X, y = ds.data.unsqueeze(1), ds.targets.long()

@@ -7,11 +7,13 @@ desses pontos, se existir) e todos os results/e2_*.csv (um por processo/máquina
 Grava results/e2_summary.csv e results/figs/e2_curvas.{pdf,png}, e2_mapas.{pdf,png}.
 """
 import glob
+import itertools
 import os
 
 import matplotlib
 import numpy as np
 import pandas as pd
+import yaml
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -166,12 +168,31 @@ def plot_mapas(s):
     return fig
 
 
+def missing(s, config="configs/e2_relaxamento.yaml"):
+    """Configs x ataques do YAML do E2 que ainda não têm nenhum resultado."""
+    cfg = yaml.safe_load(open(config))
+    feitos = {tuple(r) for r in s[CHAVES].astype(str).to_numpy()}
+    faltam = []
+    for grade in cfg["grids"]:
+        for valores in itertools.product(*grade.values()):
+            c = {**cfg["base"], **dict(zip(grade, valores))}
+            for atk in cfg["attacks"]:
+                chave = (c["dataset"], atk, c["arch"], c["B"], c["epochs"], c["round"])  # tau = epochs
+                if tuple(map(str, chave)) not in feitos:
+                    faltam.append(chave)
+    return sorted(set(faltam))
+
+
 def main():
     d, thr = load()
     print("Limiar de sucesso (p95 do SSIM das baselines de acaso no E1):")
     for ds, v in thr.items():
         print(f"  {ds:9s} {v:.4f}")
     s = summarize(d)
+    faltam = missing(s)
+    print(f"\nConfigs x ataques sem resultado: {len(faltam)}")
+    for f in faltam:
+        print("  ", dict(zip(CHAVES, f)))
     s.to_csv(f"{RES}/e2_summary.csv", index=False)
     print(s.round(3).to_string(index=False))
     os.makedirs(FIGS, exist_ok=True)
