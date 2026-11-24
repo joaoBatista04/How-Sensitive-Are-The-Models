@@ -1,5 +1,5 @@
 .venv/
 data/
-results/
-results/img_e/
-results/img_e1/
+# Resultados: só os CSVs vão para o git (imagens e logs ficam locais)
+results/*
+!results/*.csv
