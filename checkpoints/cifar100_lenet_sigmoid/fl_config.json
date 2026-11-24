@@ -1,0 +1,20 @@
+{
+  "dataset": "cifar100",
+  "arch": "lenet_sigmoid",
+  "dp_epsilon": null,
+  "alpha": 0.5,
+  "n_clients": 4,
+  "clients_per_round": 4,
+  "test_frac": 0.2,
+  "rounds": 30,
+  "B": 16,
+  "epochs": 1,
+  "n_local": null,
+  "lr": 0.1,
+  "dp": null,
+  "seed": 0,
+  "save_rounds": [
+    10,
+    30
+  ]
+}
