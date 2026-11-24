@@ -60,7 +60,7 @@ def main():
         lista[n].append(i)
 
     os.makedirs(args.out, exist_ok=True)
-    skip = " ".join(args.done)
+    skip = " ".join(p for p in args.done if not p.endswith("e2_summary.csv"))
     print(f"\nTempo estimado por processo (pior caso) e comando:")
     for n in procs:
         with open(os.path.join(args.out, f"{n}.txt"), "w") as f:

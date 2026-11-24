@@ -95,8 +95,19 @@ def done_ids(path):
 
 
 def done_ssims(*paths):
-    """trial_id -> lista de SSIM (uma por imagem) dos trials já gravados nos CSVs."""
-    dfs = [pd.read_csv(p, usecols=["trial_id", "ssim", "image_idx"]) for p in paths if os.path.exists(p)]
+    """trial_id -> lista de SSIM (uma por imagem) dos trials já gravados nos CSVs.
+
+    CSVs que não são de trials (ex.: results/e2_summary.csv, que cai no glob e2_*.csv) são
+    ignorados."""
+    colunas = ["trial_id", "ssim", "image_idx"]
+    dfs = []
+    for p in paths:
+        if not os.path.exists(p):
+            continue
+        if not set(colunas) <= set(pd.read_csv(p, nrows=0).columns):
+            print(f"(ignorando {p}: não é um CSV de trials)")
+            continue
+        dfs.append(pd.read_csv(p, usecols=colunas))
     if not dfs:
         return {}
     df = pd.concat(dfs).drop_duplicates(["trial_id", "image_idx"])
