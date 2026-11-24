@@ -92,10 +92,11 @@ def fatia(s, dataset, attack, **fixos):
 
 # Painéis de um fator por vez: (título, coluna variada, valores no eixo, valores fixos).
 # Todos os eixos são categóricos (posições igualmente espaçadas).
+BS, TAUS, RODADAS = [1, 4, 8, 16, 32], [1, 2, 5, 10, 15, 20], [0, 5, 10, 15, 20, 30]
 PAINEIS = [
-    ("Batch B", "B", [1, 4, 16], dict(arch="lenet_sigmoid", tau=1, round=0)),
-    ("Passos locais τ (com B=4)", "tau", [1, 2, 5, 10], dict(arch="lenet_sigmoid", B=4, round=0)),
-    ("Rodada do FL (B=1)", "round", [0, 10, 30], dict(arch="lenet_sigmoid", B=1, tau=1)),
+    ("Batch B", "B", BS, dict(arch="lenet_sigmoid", tau=1, round=0)),
+    ("Passos locais τ (B=1)", "tau", TAUS, dict(arch="lenet_sigmoid", B=1, round=0)),
+    ("Rodada do FL (B=1)", "round", RODADAS, dict(arch="lenet_sigmoid", B=1, tau=1)),
     ("Arquitetura (B=1)", "arch", list(ARCHS), dict(B=1, tau=1, round=0)),
 ]
 
@@ -128,7 +129,7 @@ def serie(ax, f, xs, cor, ligar):
 
 
 def plot_curvas(s, thr):
-    fig, axes = plt.subplots(2, 4, figsize=(15, 7.5), sharey=True, layout="constrained")
+    fig, axes = plt.subplots(2, 4, figsize=(17, 7.5), sharey=True, layout="constrained")
     for i, ds in enumerate(DATASETS):
         for j, (titulo, var, valores, fixos) in enumerate(PAINEIS):
             ax = axes[i, j]
@@ -157,23 +158,24 @@ def plot_curvas(s, thr):
     return fig
 
 
-def heatmap(ax, s, ds, atk, var, cols, fixos, linhas=(1, 4, 16)):
+def heatmap(ax, s, ds, atk, var, cols, fixos, linhas=tuple(BS)):
     f = fatia(s, ds, atk, **fixos)
     ssim = f.pivot_table(index="B", columns=var, values="ssim").reindex(index=list(linhas), columns=cols)
     succ = f.pivot_table(index="B", columns=var, values="success").reindex(index=list(linhas), columns=cols)
     ax.imshow(ssim.to_numpy(dtype=float), cmap=AZUIS, vmin=0, vmax=1, aspect="auto")
     for (r, c), v in np.ndenumerate(ssim.to_numpy(dtype=float)):
-        if np.isnan(v):
-            ax.text(c, r, "não\nrodado", ha="center", va="center", fontsize=7, color=MUTED)
-            continue
-        claro = v > 0.5
-        ax.text(c, r - 0.1, f"{v:.2f}", ha="center", va="center", fontsize=10,
-                color=SURFACE if claro else INK, fontweight="bold")
-        ax.text(c, r + 0.22, f"{succ.iat[r, c]:.0%} suc.", ha="center", va="center", fontsize=7,
-                color=SURFACE if claro else MUTED)
-        if atk == "idlg" and linhas[r] > 1:  # falha da regra de rótulo, não do ataque
+        rotulo_invalido = atk == "idlg" and linhas[r] > 1  # falha da regra de rótulo
+        if rotulo_invalido:
             ax.add_patch(Rectangle((c - 0.5, r - 0.5), 1, 1, fill=False, hatch="///",
                                    edgecolor=MUTED, linewidth=0, alpha=0.5))
+        if np.isnan(v):
+            ax.text(c, r, "—", ha="center", va="center", fontsize=9, color=MUTED)
+            continue
+        claro = v > 0.5
+        ax.text(c, r - 0.13, f"{v:.2f}", ha="center", va="center", fontsize=9,
+                color=SURFACE if claro else INK, fontweight="bold")
+        ax.text(c, r + 0.22, f"{succ.iat[r, c]:.0%}", ha="center", va="center", fontsize=7,
+                color=SURFACE if claro else MUTED)
     ax.set_xticks(range(len(cols)), [str(c) for c in cols])
     ax.set_yticks(range(len(linhas)), [str(b) for b in linhas])
     ax.tick_params(length=0, labelcolor=INK)
@@ -182,9 +184,9 @@ def heatmap(ax, s, ds, atk, var, cols, fixos, linhas=(1, 4, 16)):
 
 
 def plot_mapas(s):
-    mapas = [("tau", [1, 2, 5, 10], dict(arch="lenet_sigmoid", round=0), "τ"),
-             ("round", [0, 10, 30], dict(arch="lenet_sigmoid", tau=1), "rodada")]
-    fig, axes = plt.subplots(2, 4, figsize=(15, 7.5), layout="constrained")
+    mapas = [("tau", TAUS, dict(arch="lenet_sigmoid", round=0), "τ"),
+             ("round", RODADAS, dict(arch="lenet_sigmoid", tau=1), "rodada")]
+    fig, axes = plt.subplots(2, 4, figsize=(18, 9), layout="constrained")
     for i, ds in enumerate(DATASETS):
         j = 0
         for var, cols, fixos, nome_var in mapas:
@@ -202,7 +204,7 @@ def plot_mapas(s):
     fig.colorbar(sm, ax=axes, shrink=0.6, label="SSIM médio")
     fig.text(0.0, -0.03, "Cada célula: SSIM médio (negrito) e taxa de sucesso. Hachura: iDLG com "
              "B>1, em que a regra de rótulo infere um rótulo só e o repete; a falha ali é do rótulo, "
-             "não do vazamento. \"Não rodado\": B=1 com τ>1 (cortado por custo).",
+             "não do vazamento, e as células novas desse caso não foram rodadas (—).",
              fontsize=8, color=MUTED, ha="left", va="top", wrap=True)
     return fig
 
@@ -215,7 +217,7 @@ def missing(s, config="configs/e2_relaxamento.yaml"):
     for grade in cfg["grids"]:
         for valores in itertools.product(*grade.values()):
             c = {**cfg["base"], **dict(zip(grade, valores))}
-            for atk in cfg["attacks"]:
+            for atk in ([c.pop("attack")] if "attack" in c else cfg["attacks"]):
                 chave = (c["dataset"], atk, c["arch"], c["B"], c["epochs"], c["round"])  # tau = epochs
                 if tuple(map(str, chave)) not in feitos:
                     faltam.append(chave)

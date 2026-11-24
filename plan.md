@@ -273,8 +273,11 @@ São 10 treinos no total. O `train_fl.py` também grava a acurácia de teste do 
 - **Config:** `e2_relaxamento.yaml` (exemplo completo na seção anterior). São 16 configurações no LFW e 15 no CIFAR-100, × 2 ataques (iDLG, IG), 1 seed, ≥30 alvos por config.
 - **Datasets:** LFW e CIFAR-100, para mostrar que as tendências não são acaso do dataset. **Arquiteturas:** LeNet-sigmoide, CNN e ResNet-18.
 - **Como τ é controlado:** o cliente tem exatamente B imagens (todas são alvos) e faz `epochs` passos sobre elas. Assim, τ muda sem mudar a quantidade de dados a reconstruir.
-- **Mapa B × τ:** B ∈ {1, 4, 16} × τ ∈ {1, 2, 5, 10}. A linha B=1 só tem τ=1, que vem do E1: com τ>1 ela custaria quase metade do E2 inteiro. Então o efeito de τ é medido só com B ≥ 4, e isso entra no artigo como limitação. O B=64 saiu porque a falha ali é garantida.
-- **Mapa B × rodada:** B ∈ {1, 4, 16} × rodada ∈ {0, 10, 30}, com o FL treinado por 30 rodadas.
+- **Mapa B × τ:** B ∈ {1, 4, 8, 16, 32} × τ ∈ {1, 2, 5, 10, 15, 20}, completo (a 1ª rodada tinha só B ∈ {1, 4, 16} × τ ∈ {1, 2, 5, 10} sem a linha B=1, e o eixo τ ficou sem informação porque B=4 já estava no piso). O B=64 saiu porque a falha ali é garantida.
+- **Mapa B × rodada:** B ∈ {1, 4, 8, 16, 32} × rodada ∈ {0, 5, 10, 15, 20, 30}, com o FL treinado por 30 rodadas.
+- **iDLG com B>1:** a regra de rótulo repete um rótulo só, então o resultado é 0% por construção (confirmado na 1ª rodada). Nas células novas com B>1, o iDLG só roda em τ=1 e rodada 0 (curva de B).
+- **Métrica das figuras:** SSIM médio com IC 95%; a taxa de sucesso fica na tabela. Binária, ela zerava 43 das 62 configs da 1ª rodada, e o limiar por dataset a torna incomparável entre LFW e CIFAR-100.
+- **Achado da 1ª rodada (conferido nas imagens):** no CIFAR-100, o IG vaza mais em modelos treinados (B=16: 0% na rodada 0, 100% na rodada 30, com reconstruções reconhecíveis).
 - **Reaproveitamento do E1:** o ponto B=1, τ=1, rodada 0 da LeNet (LFW e CIFAR-100) e a ResNet-18 no CIFAR-100. No CIFAR o E1 usou α=null, o que não importa com n=1.
 - **Treino FL do eixo rodada:** 4 clientes (Dirichlet α=0.5, seed 0), os 4 participando de toda rodada, B=16, 1 época sobre todos os dados locais, lr=0.1, 30 rodadas. A LeNet-sigmoide deve ficar com acurácia baixa no CIFAR-100 (~10–20%). Isso não atrapalha, porque o E2 só precisa de pesos treinados.
 - **Modelo de ameaça:** servidor honesto-mas-curioso que conhece B, épocas e lr do cliente, porque é ele quem os define. É o cenário mais favorável ao atacante, e o artigo diz isso.

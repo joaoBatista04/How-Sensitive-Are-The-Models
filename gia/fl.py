@@ -72,6 +72,9 @@ def fedavg(cfg, device):
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "fl_config.json"), "w") as f:
         json.dump(cfg, f, indent=2)  # o run_trial confere a partição com isto
+    # Determinismo: sem isto, o retreino (para salvar rodadas novas) pode divergir do original.
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
 
     rng = np.random.default_rng(cfg.get("seed", 0))
     historico = []
@@ -96,5 +99,13 @@ def fedavg(cfg, device):
                               dp_epsilon=cfg.get("dp_epsilon"), round=r, test_acc=acc))
         print(f"rodada {r:3d}  acurácia de teste {acc:.4f}", flush=True)
         if r in cfg["save_rounds"]:
-            torch.save(model.state_dict(), os.path.join(out, f"round_{r:03d}.pt"))
+            path = os.path.join(out, f"round_{r:03d}.pt")
+            if os.path.exists(path):
+                # Não sobrescreve: resultados já gravados usaram este checkpoint. Só confere se o
+                # treino de agora chegou no mesmo lugar (o não determinismo da GPU pode afastar).
+                antigo = torch.load(path, map_location=device)
+                dif = max((antigo[k] - v).abs().max().item() for k, v in model.state_dict().items())
+                print(f"  {path} já existe; mantido. Diferença máxima para o treino atual: {dif:.2e}")
+            else:
+                torch.save(model.state_dict(), path)
     return historico

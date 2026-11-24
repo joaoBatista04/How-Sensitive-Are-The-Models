@@ -15,4 +15,4 @@ n_local: null
 lr: 0.1
 dp: null
 seed: 0
-save_rounds: [10, 30]
+save_rounds: [5, 10, 15, 20, 30]   # checkpoints já existentes não são sobrescritos

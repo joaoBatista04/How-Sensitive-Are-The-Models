@@ -26,9 +26,24 @@ base:
   lr: 0.1
   dp_epsilon: null
 
+# Mapas completos: B em {1, 4, 8, 16, 32} x tau em {1, 2, 5, 10, 15, 20} e
+# B x rodada em {0, 5, 10, 15, 20, 30}. NÃO reordene nem edite as grades da 1ª rodada:
+# os índices das unidades (--shard) e os trials já feitos dependem delas.
+# A chave `attack` restringe a grade a esses ataques. O iDLG não roda nas células novas com
+# B>1: a regra de rótulo dele infere um rótulo só e o repete, então ali o resultado é 0% por
+# construção (confirmado em todas as células B>1 da 1ª rodada).
 grids:
+  # --- 1ª rodada do E2 (62 unidades, já rodadas) ---
   - {dataset: [lfw, cifar100], B: [4, 16], epochs: [1, 2, 5, 10]}  # mapa B x tau
   - {dataset: [lfw, cifar100], B: [4, 16], round: [10, 30]}        # mapa B x rodada
   - {dataset: [lfw, cifar100], round: [10, 30]}                    # linha B=1 do mapa B x rodada
   - {dataset: [lfw, cifar100], arch: [cnn]}
   - {dataset: [lfw], arch: [resnet18]}
+  # --- expansão: completa os mapas ---
+  - {dataset: [lfw, cifar100], epochs: [2, 5, 10, 15, 20]}                          # linha B=1 de B x tau
+  - {dataset: [lfw, cifar100], round: [5, 15, 20]}                                  # linha B=1 de B x rodada
+  - {dataset: [lfw, cifar100], B: [8, 32], attack: [idlg]}                          # curva de B (tau=1, rodada 0)
+  - {dataset: [lfw, cifar100], B: [4, 16], epochs: [15, 20], attack: [ig]}
+  - {dataset: [lfw, cifar100], B: [8, 32], epochs: [1, 2, 5, 10, 15, 20], attack: [ig]}
+  - {dataset: [lfw, cifar100], B: [4, 16], round: [5, 15, 20], attack: [ig]}
+  - {dataset: [lfw, cifar100], B: [8, 32], round: [5, 10, 15, 20, 30], attack: [ig]}
