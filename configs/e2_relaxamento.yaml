@@ -1,0 +1,34 @@
+# E2: relaxamento das premissas, um fator por vez e em pares (mapas B x tau e B x rodada).
+# O ponto base (B=1, tau=1, rodada 0) da LeNet nos dois datasets e a ResNet-18 no CIFAR-100
+# não rodam aqui: vêm do e1.csv (mesma config de ataque). Ver experiments/analyze.py.
+experiment: e2
+attacks: [idlg, ig]        # DLG fica só no E1 (dominado pelo iDLG)
+seeds: [0]
+min_targets: 30            # imagens-alvo por config quando o resultado é misto
+early_stop:                # resultado óbvio: para com menos alvos
+  min_targets: 10          # 10/10 sucessos ou 0/10 -> para (B=16: o 1º trial já tem 16)
+  e1_csv: results/e1.csv   # limiar de sucesso por dataset vem daqui
+sensitivity: true          # grava sens_*, usens_* e gpu em todo trial
+
+attack_cfg:
+  idlg: {iterations: 300}
+  ig:   {iterations: 10000}  # igual ao E1, para comparar os dois experimentos
+
+base:
+  dataset: lfw
+  arch: lenet_sigmoid      # referência idealizada
+  round: 0
+  B: 1
+  epochs: 1                # n = B, então tau = epochs
+  alpha: 0.5
+  n_clients: 4             # mesma partição do treino FL (no E1 era 20; irrelevante com n=1)
+  test_frac: 0.2           # idem
+  lr: 0.1
+  dp_epsilon: null
+
+grids:
+  - {dataset: [lfw, cifar100], B: [4, 16], epochs: [1, 2, 5, 10]}  # mapa B x tau
+  - {dataset: [lfw, cifar100], B: [4, 16], round: [10, 30]}        # mapa B x rodada
+  - {dataset: [lfw, cifar100], round: [10, 30]}                    # linha B=1 do mapa B x rodada
+  - {dataset: [lfw, cifar100], arch: [cnn]}
+  - {dataset: [lfw], arch: [resnet18]}

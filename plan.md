@@ -34,6 +34,8 @@ tcc-gia/
 ├── experiments/
 │   ├── train_fl.py          # treina o FL e salva um checkpoint por rodada
 │   ├── run.py               # lê um YAML, roda run_trial em cada config, grava CSV
+│   ├── check.py             # validações (Δw funcional, multi-step do breaching, Hutchinson, iDLG)
+│   ├── add_sensitivity.py   # sensibilidade dos trials do E1 reaproveitados no E2
 │   └── analyze.py           # tabelas, mapas de calor, correlações (E4)
 ├── configs/
 │   ├── fl_*.yaml            # um por treino federado
@@ -111,7 +113,7 @@ Teste obrigatório: sem DP e sem embaralhar os dados (os dois percorrem os minib
 ### `gia/metrics.py`
 
 - `image_metrics(x_rec, x_true, y_rec, y_true) -> list[dict]`: uma entrada por imagem com SSIM, PSNR, LPIPS e acerto do rótulo. Com B>1, primeiro pareia reconstruções e originais com `scipy.optimize.linear_sum_assignment` sobre a matriz de LPIPS.
-- `success_threshold(csv_e1) -> float`: o limiar de sucesso é o percentil 95 do SSIM das baselines de acaso no E1. Uma reconstrução conta como sucesso se ficar acima dele.
+- `success_threshold(csv_e1) -> dict[dataset, float]`: o limiar de sucesso é o percentil 95 do SSIM das baselines de acaso no E1, calculado separadamente para cada dataset. Uma reconstrução conta como sucesso se ficar acima dele.
 - Bibliotecas: `torchmetrics` (SSIM, PSNR) e `lpips`.
 
 ### `gia/sensitivity.py`
@@ -181,9 +183,12 @@ Toda config de experimento tem o mesmo formato: uma `base` com os valores padrã
 ```yaml
 # configs/e2_relaxamento.yaml
 experiment: e2
-attacks: [dlg, idlg, ig]
-seeds: [0, 1, 2]
-min_targets: 50            # imagens-alvo mínimas por config (somando as seeds)
+attacks: [idlg, ig]        # DLG fica só no E1 (dominado pelo iDLG)
+seeds: [0]
+min_targets: 30            # imagens-alvo mínimas por config
+attack_cfg:
+  idlg: {iterations: 300}
+  ig:   {iterations: 10000}  # igual ao E1, para comparar os dois experimentos
 base:
   dataset: lfw
   arch: lenet_sigmoid      # referência idealizada
@@ -191,17 +196,18 @@ base:
   B: 1
   epochs: 1                # no E2, n = B, então τ = epochs
   alpha: 0.5               # Dirichlet; null = amostragem aleatória (só no E1)
-  n_clients: 20
+  n_clients: 4             # mesma partição do treino FL (no E1 era 20; irrelevante com n=1)
+  test_frac: 0.2           # idem: 20% de cada classe fica de fora para a acurácia do FL
   lr: 0.1
   dp_epsilon: null
-  attack_cfg: {iterations: 4000}
+# O ponto base (B=1, τ=1, rodada 0) de cada dataset e a ResNet-18 no CIFAR-100
+# não rodam de novo: vêm do e1.csv (mesma config de ataque).
 grids:
-  - {B: [1, 4, 16, 64]}
-  - {epochs: [1, 5, 20]}
-  - {round: [0, 10, 50, final]}
-  - {arch: [lenet_sigmoid, cnn, resnet18]}
-  - {B: [1, 4, 16, 64], epochs: [1, 5, 20]}          # mapa B × τ
-  - {B: [1, 4, 16, 64], round: [0, 10, 50, final]}   # mapa B × rodada
+  - {dataset: [lfw, cifar100], B: [4, 16], epochs: [1, 2, 5, 10]}  # mapa B × τ
+  - {dataset: [lfw, cifar100], B: [4, 16], round: [10, 30]}        # mapa B × rodada
+  - {dataset: [lfw, cifar100], round: [10, 30]}                    # linha B=1 do mapa B × rodada
+  - {dataset: [lfw, cifar100], arch: [cnn]}
+  - {dataset: [lfw], arch: [resnet18]}
 ```
 
 O `run.py` inteiro cabe em poucas linhas:
@@ -231,7 +237,7 @@ Com B=1, o laço `rep` repete o ataque até juntar 50 imagens. Com B=64, uma rod
 | Configuração | `dataset`, `arch`, `round`, `B`, `epochs`, `tau`, `alpha`, `dp_epsilon`, `profile` |
 | Qualidade | `ssim`, `psnr`, `lpips`, `label_correct` |
 | Sensibilidade | `sens_<camada>` (gradiente), `usens_<camada>` (Δw) |
-| Contexto | `n_classes_batch`, `time_s` |
+| Contexto | `n_classes_batch`, `time_s`, `gpu` (a partir do E2, para comparar tempos entre máquinas) |
 
 O sucesso (SSIM acima do limiar do E1) não é gravado: é calculado no `analyze.py`. Assim, mudar o limiar não exige rodar nada de novo.
 
@@ -247,25 +253,37 @@ Os quatro experimentos usam os mesmos três scripts. Apenas E2 e E3 precisam de 
 
 | Config | Usado em | Dataset e arquitetura | DP (ε) | Rodadas salvas |
 | --- | --- | --- | --- | --- |
-| `fl_lenet_lfw.yaml` | E2 (eixo rodada) | LFW, LeNet-sigmoide | nenhum | 10, 50, final |
+| `fl_lenet_lfw.yaml` | E2 (eixo rodada) | LFW, LeNet-sigmoide, 4 clientes | nenhum | 10, 30 (final) |
+| `fl_lenet_cifar100.yaml` | E2 (eixo rodada) | CIFAR-100, LeNet-sigmoide, 4 clientes | nenhum | 10, 30 (final) |
 | `fl_silo_{none,8,3,1}.yaml` | E3 cross-silo | LFW, ResNet-18 (GroupNorm) | nenhum, 8, 3, 1 | 1, 2, 5, 10, final |
 | `fl_device_{none,8,3,1}.yaml` | E3 cross-device | LFW, CNN | nenhum, 8, 3, 1 | 1, 2, 5, 10, final |
 
-São 9 treinos no total. O `train_fl.py` também grava a acurácia de teste do modelo global por rodada em `results/fl_accuracy.csv`, que é o eixo de utilidade da QP4.
+São 10 treinos no total. O `train_fl.py` também grava a acurácia de teste do modelo global por rodada em `results/fl_accuracy.csv`, que é o eixo de utilidade da QP4.
 
 ### E1: baselines
 
 - **Config:** `e1_baselines.yaml`, com `attacks: [dlg, idlg, ig, chance_noise, chance_mean, chance_class]` e duas grades:
   - `{dataset: [lfw]}`: a referência idealizada no LFW (LeNet-sigmoide, B=1, τ=1, rodada 0).
-  - `{dataset: [mnist, cifar100], alpha: [null], arch: [lenet_sigmoid, resnet18]}`: validação contra a literatura, com amostragem aleatória. Os artigos do DLG e do iDLG usam MNIST e CIFAR-100 com LeNet, então dá para comparar diretamente com eles. O Inverting Gradients reporta seus resultados sobretudo em CIFAR-10 e ImageNet com ResNet-18; para ele, a validação aqui é só qualitativa.
+  - `{dataset: [cifar100], alpha: [null], arch: [lenet_sigmoid, resnet18]}`: validação contra a literatura, com amostragem aleatória. Os artigos do DLG e do iDLG usam CIFAR-100 com LeNet, então dá para comparar diretamente com eles. O MNIST foi retirado por ser pouco relevante para o trabalho. O Inverting Gradients reporta seus resultados sobretudo em CIFAR-10 e ImageNet com ResNet-18; para ele, a validação aqui é só qualitativa.
 - **Saída:** `results/e1.csv`, o limiar de sucesso (`success_threshold`) e a Tabela 1 do artigo.
 - **Critério de pronto:** os números do DLG e do iDLG no MNIST e no CIFAR-100 ficam na mesma faixa dos artigos originais, e o Inverting Gradients produz reconstruções reconhecíveis no caso idealizado. Se não ficarem, há erro de implementação, e nada adiante deve rodar antes de corrigi-lo.
 
 ### E2: relaxamento das premissas
 
-- **Config:** `e2_relaxamento.yaml` (exemplo completo na seção anterior). Depois que o `trial_id` elimina repetições entre grades, sobram 26 configurações únicas × 3 ataques.
+- **Config:** `e2_relaxamento.yaml` (exemplo completo na seção anterior). São 16 configurações no LFW e 15 no CIFAR-100, × 2 ataques (iDLG, IG), 1 seed, ≥30 alvos por config.
+- **Datasets:** LFW e CIFAR-100, para mostrar que as tendências não são acaso do dataset. **Arquiteturas:** LeNet-sigmoide, CNN e ResNet-18.
 - **Como τ é controlado:** o cliente tem exatamente B imagens (todas são alvos) e faz `epochs` passos sobre elas. Assim, τ muda sem mudar a quantidade de dados a reconstruir.
-- **Saída:** `results/e2.csv`, uma figura com as curvas de um fator por vez (um painel por variável, uma linha por ataque) e uma figura com 6 mapas de calor (B × τ e B × rodada para cada ataque).
+- **Mapa B × τ:** B ∈ {1, 4, 16} × τ ∈ {1, 2, 5, 10}. A linha B=1 só tem τ=1, que vem do E1: com τ>1 ela custaria quase metade do E2 inteiro. Então o efeito de τ é medido só com B ≥ 4, e isso entra no artigo como limitação. O B=64 saiu porque a falha ali é garantida.
+- **Mapa B × rodada:** B ∈ {1, 4, 16} × rodada ∈ {0, 10, 30}, com o FL treinado por 30 rodadas.
+- **Reaproveitamento do E1:** o ponto B=1, τ=1, rodada 0 da LeNet (LFW e CIFAR-100) e a ResNet-18 no CIFAR-100. No CIFAR o E1 usou α=null, o que não importa com n=1.
+- **Treino FL do eixo rodada:** 4 clientes (Dirichlet α=0.5, seed 0), os 4 participando de toda rodada, B=16, 1 época sobre todos os dados locais, lr=0.1, 30 rodadas. A LeNet-sigmoide deve ficar com acurácia baixa no CIFAR-100 (~10–20%). Isso não atrapalha, porque o E2 só precisa de pesos treinados.
+- **Modelo de ameaça:** servidor honesto-mas-curioso que conhece B, épocas e lr do cliente, porque é ele quem os define. É o cenário mais favorável ao atacante, e o artigo diz isso.
+- **Rótulos do iDLG com B>1:** mantém a estratégia original do artigo (exata só com B=1) e grava `label_correct`. Trocar por uma estratégia de batch misturaria o efeito de B com uma mudança de método.
+- **Sucesso:** limiar por dataset (p95 do SSIM das baselines de acaso do E1 naquele dataset).
+- **Parada antecipada:** cada config começa com 10 alvos. Se forem 10/10 sucessos ou 0/10, ela para ali (0/10 dá taxa < ~28% com 95% de confiança). Se o resultado for misto, vai até 30. Toda config continua com uma taxa de sucesso medida, então o E2 segue quantitativo e o E4 tem a base dele. Para isso, o `--shard` divide unidades inteiras (config × ataque) entre os processos.
+- **Estatística:** com 30 alvos, o erro-padrão da taxa de sucesso chega a ~9 p.p. As figuras levam intervalos de confiança de Wilson (o bootstrap colapsaria em [0, 0] nas configs paradas com 0/10).
+- **Orçamento:** ~56 h de máquina, supondo custo linear em τ, distribuídas entre a 4090, a 5060 e a 1650 com `--shard` desigual. Antes de rodar, faça a calibração: IG com τ=5, IG com τ=10, iDLG com τ=5 e IG com B=16, em cada GPU.
+- **Saída:** `results/e2.csv`, uma figura com as curvas de um fator por vez (um painel por variável, uma linha por ataque) e uma figura com 8 mapas de calor (B × τ e B × rodada, para cada ataque e cada dataset).
 
 ### E3: perfis realistas, com e sem DP
 
@@ -314,6 +332,7 @@ Se a conta não fechar, corte nesta ordem: (1) iterações do ataque, depois de 
 | Breaching incompatível com o PyTorch atual (última versão no PyPI é de fev/2022) | Semana 1 travada | Ambiente isolado; fixar versões que funcionem no `environment.yml` |
 | Formato da atualização com vários passos difícil de encaixar no breaching | E2 (eixo τ) e E3 bloqueados | Resolver na semana 1. Plano B: implementar o Inverting Gradients com `functional_local_update` (perda de cosseno + variação total), só em `attacks.py` |
 | Opacus não aceita BatchNorm | ResNet-18 não treina com DP | GroupNorm na ResNet-18 em todos os experimentos (já previsto em `models.py`) |
-| Extração de rótulos do iDLG só funciona com B=1 | iDLG erra os rótulos com B>1 | Usar a estratégia de rótulos para batch disponível no breaching e reportar `label_correct` |
+| Extração de rótulos do iDLG só funciona com B=1 | iDLG erra os rótulos com B>1 | Esperado e mantido de propósito (fiel ao artigo); reportar `label_correct` |
+| Breaching incompatível com PyTorch ≥ 2.7 (exigido pela RTX 5060) | E2 roda só na 4090 e na 1650 (~+50% de tempo de relógio) | Testar o ambiente na 5060 antes da calibração |
 | E3 cross-silo caro demais (128 imagens, τ=20) | E3 não termina a tempo | Cortes acima; em último caso, reduzir n\_local para 64 e dizer isso no artigo |
 | Memória no `update_sensitivity` com τ grande | Estouro de GPU | Menos `n_probes` (ex.: 4) só nesses casos, registrando o valor usado |

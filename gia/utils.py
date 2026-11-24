@@ -45,6 +45,14 @@ def done_ids(path):
     return set(pd.read_csv(path, usecols=["trial_id"])["trial_id"])
 
 
+def done_ssims(path):
+    """trial_id -> lista de SSIM (uma por imagem) dos trials já gravados no CSV."""
+    if not os.path.exists(path):
+        return {}
+    df = pd.read_csv(path, usecols=["trial_id", "ssim"])
+    return df.groupby("trial_id")["ssim"].apply(list).to_dict()
+
+
 def append_csv(rows, path):
     """Acrescenta linhas ao CSV. Se surgirem colunas novas, reescreve o arquivo com todas."""
     novo = pd.DataFrame(rows)

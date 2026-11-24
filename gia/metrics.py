@@ -47,6 +47,7 @@ def image_metrics(x_rec, x_true, y_rec, y_true):
 
 
 def success_threshold(csv_e1, q=0.95):
-    """Percentil 95 do SSIM das baselines de acaso no E1."""
-    df = pd.read_csv(csv_e1)
-    return df.loc[df["attack"].str.startswith("chance_"), "ssim"].quantile(q)
+    """Limiar de sucesso por dataset: percentil 95 do SSIM das baselines de acaso no E1."""
+    df = pd.read_csv(csv_e1, usecols=["attack", "dataset", "ssim"])
+    acaso = df[df["attack"].str.startswith("chance_")]
+    return acaso.groupby("dataset")["ssim"].quantile(q).to_dict()

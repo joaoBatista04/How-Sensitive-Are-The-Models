@@ -1,0 +1,29 @@
+# Calibração do E2: um trial de cada caso caro, para medir o custo real por GPU.
+# Rode em cada máquina, com um CSV por máquina (ex.: results/calib_4090.csv).
+# Mede também o custo da sensibilidade (coluna sens_time_s).
+experiment: calib
+attacks: [idlg, ig]
+seeds: [0]
+min_targets: 1             # 1 trial por config
+sensitivity: true
+
+attack_cfg:
+  idlg: {iterations: 300}
+  ig:   {iterations: 10000}
+
+base:
+  dataset: lfw
+  arch: lenet_sigmoid
+  round: 0
+  B: 4
+  epochs: 1
+  alpha: 0.5
+  n_clients: 4
+  test_frac: 0.2
+  lr: 0.1
+  dp_epsilon: null
+
+grids:
+  - {epochs: [1, 5, 10]}       # B=4: tau 1 (referência), 5 e 10
+  - {B: [16]}                  # B=16, tau=1
+  - {B: [1], arch: [resnet18]} # ResNet-18, o caso mais pesado de memória

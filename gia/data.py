@@ -73,6 +73,31 @@ def dirichlet_split(y, n_clients, alpha, seed=0):
     return [np.array(c, dtype=int) for c in clientes]
 
 
+def train_test_split(y, test_frac, seed=0):
+    """Índices (treino, teste), estratificados por classe. Sempre com seed=0."""
+    y = np.asarray(y)
+    rng = np.random.default_rng(seed)
+    treino, teste = [], []
+    for c in np.unique(y):
+        idx = rng.permutation(np.where(y == c)[0])
+        k = int(len(idx) * test_frac)
+        teste += idx[:k].tolist()
+        treino += idx[k:].tolist()
+    return np.sort(treino), np.sort(teste)
+
+
+def client_partition(y, cfg):
+    """Índices (no dataset inteiro) de cada cliente do FL.
+
+    Com cfg["test_frac"], só a parte de treino é particionada, e o FL e o ataque veem
+    os mesmos clientes. Sem ele (E1), a partição cobre o dataset inteiro, como antes.
+    """
+    y = np.asarray(y)
+    pool = train_test_split(y, cfg["test_frac"])[0] if cfg.get("test_frac") else np.arange(len(y))
+    partes = dirichlet_split(y[pool], cfg["n_clients"], cfg["alpha"], seed=0)
+    return [pool[p] for p in partes]
+
+
 def client_data(X, y, idx, n, seed):
     """Sorteia n amostras (sem reposição) entre os índices idx. Devolve xb float em [0, 1]."""
     rng = np.random.default_rng(seed)
@@ -85,7 +110,7 @@ def pick_client_data(X, y, cfg, seed):
     n = cfg.get("n_local") or cfg["B"]
     if cfg.get("alpha") is None:
         return client_data(X, y, np.arange(len(y)), n, seed)
-    clientes = dirichlet_split(y.numpy(), cfg["n_clients"], cfg["alpha"], seed=0)
+    clientes = client_partition(y, cfg)
     validos = [c for c in clientes if len(c) >= n]
     if not validos:
         raise ValueError(f"nenhum cliente tem {n} amostras")
