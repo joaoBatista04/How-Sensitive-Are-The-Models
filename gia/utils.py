@@ -55,8 +55,11 @@ def experiment_units(cfg):
 
 
 def unit_seeds(c2, cfg):
-    """Seeds dos trials de uma unidade, em ordem (até juntar cfg["min_targets"] alvos)."""
-    n_rep = max(1, -(-cfg["min_targets"] // (c2["B"] * len(cfg["seeds"]))))
+    """Seeds dos trials de uma unidade, em ordem (até juntar cfg["min_targets"] alvos).
+
+    Cada trial reconstrói n_local imagens (E3) ou B imagens (E1/E2, sem n_local)."""
+    por_trial = c2.get("n_local") or c2["B"]
+    n_rep = max(1, -(-cfg["min_targets"] // (por_trial * len(cfg["seeds"]))))
     return [seed * 1000 + rep for seed in cfg["seeds"] for rep in range(n_rep)]
 
 

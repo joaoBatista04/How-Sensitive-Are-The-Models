@@ -39,7 +39,9 @@ def layer_sensitivity(model, x, y, n_probes=N_PROBES, seed=0):
     return frobenius(f, x, n_probes, seed)
 
 
-def update_sensitivity(model, x, y, B, epochs, lr, n_probes=N_PROBES, seed=0):
-    """Sensibilidade da atualização Δw inteira (tau passos locais) em relação à entrada."""
-    return frobenius(lambda xx: functional_local_update(model, xx, y, B, epochs, lr),
+def update_sensitivity(model, x, y, B, epochs, lr, n_probes=N_PROBES, seed=0, clip=None):
+    """Sensibilidade da atualização Δw inteira (tau passos locais) em relação à entrada.
+
+    Com clip (DP), mede o DP-SGD sem o ruído: o ruído não depende de x."""
+    return frobenius(lambda xx: functional_local_update(model, xx, y, B, epochs, lr, clip),
                      x, n_probes, seed)

@@ -1,12 +1,13 @@
 """Treino local do cliente, versão diferenciável dele e o loop de FedAvg."""
 import copy
 import json
+import math
 import os
 
 import numpy as np
 import torch
 import torch.nn.functional as F
-from torch.func import functional_call
+from torch.func import functional_call, grad, vmap
 
 from gia.data import client_partition, load_dataset, to_float, train_test_split
 from gia.models import build_model
@@ -15,13 +16,68 @@ from gia.utils import set_seed
 CKPT_ROOT = "checkpoints"
 
 
+def _clipped_grad(model, p, xb, yb, clip):
+    """DP-SGD sem o ruído: média dos gradientes por amostra, cada um cortado em norma `clip`.
+
+    Mesma regra do DPOptimizer do Opacus (fator min(1, C / (||g_i|| + 1e-6))). Diferenciável em
+    relação a xb, então serve tanto ao treino quanto à sensibilidade de Δw.
+    """
+    def perda_1(q, x1, y1):
+        return F.cross_entropy(functional_call(model, q, (x1[None],)), y1[None])
+    g = vmap(grad(perda_1), in_dims=(None, 0, 0))(p, xb, yb)  # cada tensor: (b, *forma)
+    normas = torch.sqrt(sum(t.flatten(1).pow(2).sum(1) for t in g.values()))
+    fator = (clip / (normas + 1e-6)).clamp(max=1.0)
+    return {k: torch.einsum("i,i...->...", fator, t) / len(xb) for k, t in g.items()}
+
+
+def _dp_local_train(model, x, y, B, epochs, lr, dp):
+    """DP-SGD com lotes fixos (sem amostragem de Poisson, decisão do E3)."""
+    p0 = {k: v.detach() for k, v in model.named_parameters()}
+    p = p0
+    desvio = dp["noise_multiplier"] * dp["max_grad_norm"]
+    for _ in range(epochs):
+        for i in range(0, len(x), B):
+            xb, yb = x[i:i + B], y[i:i + B]
+            g = _clipped_grad(model, p, xb, yb, dp["max_grad_norm"])
+            # Ruído N(0, (sigma*C)^2) na soma dos gradientes cortados, dividida pelo tamanho do lote.
+            p = {k: (p[k] - lr * (g[k] + desvio * torch.randn_like(g[k]) / len(xb))).detach()
+                 for k in p}
+    return {k: p[k] - p0[k] for k in p}
+
+
+def dp_params(cfg):
+    """Parâmetros de DP de um treino FL: None sem DP; senão clipping, ruído e delta.
+
+    O ruído vem do epsilon pedido pelo contador RDP do Opacus, supondo (conservador) que o
+    cliente participa de todas as rodadas: passos = rodadas * epochs * ceil(n_local / B) e
+    taxa de amostragem = B / n_local. Com lotes fixos, a conta é uma aproximação (o Opacus
+    supõe amostragem de Poisson), o que o artigo precisa dizer.
+    """
+    if cfg.get("dp_epsilon") is None:
+        return None
+    from opacus.accountants import RDPAccountant
+    from opacus.accountants.utils import get_noise_multiplier
+    n, B = cfg["n_local"], cfg["B"]
+    delta = cfg.get("dp_delta", 1e-5)
+    tau = cfg["epochs"] * math.ceil(n / B)
+    passos = cfg["rounds"] * tau
+    sigma = get_noise_multiplier(target_epsilon=cfg["dp_epsilon"], target_delta=delta,
+                                 sample_rate=B / n, steps=passos, accountant="rdp")
+    # Garantia de uma única atualização (tau passos): é o que protege contra quem ataca um Δw.
+    uma = RDPAccountant()
+    uma.history = [(sigma, B / n, tau)]
+    return dict(max_grad_norm=cfg.get("max_grad_norm", 1.0), noise_multiplier=sigma,
+                delta=delta, steps=passos, epsilon_round=uma.get_epsilon(delta))
+
+
 def local_train(model, x, y, B, epochs, lr, dp=None):
     """SGD local sem embaralhar; devolve Δw = w_depois - w_antes (dict nome -> tensor).
 
     Faz tau = epochs * ceil(n / B) passos, percorrendo os minibatches sempre na mesma ordem.
+    Com dp (saída de dp_params), faz DP-SGD: clipping por amostra e ruído gaussiano.
     """
     if dp is not None:
-        raise NotImplementedError("DP (Opacus) entra junto com o E3")
+        return _dp_local_train(model, x, y, B, epochs, lr, dp)
     antes = {k: v.detach().clone() for k, v in model.named_parameters()}
     opt = torch.optim.SGD(model.parameters(), lr=lr)
     model.train()
@@ -33,15 +89,21 @@ def local_train(model, x, y, B, epochs, lr, dp=None):
     return {k: v.detach() - antes[k] for k, v in model.named_parameters()}
 
 
-def functional_local_update(model, x, y, B, epochs, lr):
-    """O mesmo Δw de local_train, mas diferenciável em relação a x (torch.func)."""
+def functional_local_update(model, x, y, B, epochs, lr, clip=None):
+    """O mesmo Δw de local_train, mas diferenciável em relação a x (torch.func).
+
+    Com clip, é o DP-SGD sem o ruído (o ruído não depende de x).
+    """
     p0 = {k: v.detach() for k, v in model.named_parameters()}
     p = p0
     for _ in range(epochs):
         for i in range(0, len(x), B):              # mesma ordem que local_train
             xb, yb = x[i:i + B], y[i:i + B]
-            loss = lambda q: F.cross_entropy(functional_call(model, q, (xb,)), yb)  # noqa: E731
-            g = torch.func.grad(loss)(p)
+            if clip is None:
+                loss = lambda q: F.cross_entropy(functional_call(model, q, (xb,)), yb)  # noqa: E731
+                g = grad(loss)(p)
+            else:
+                g = _clipped_grad(model, p, xb, yb, clip)
             p = {k: p[k] - lr * g[k] for k in p}
     return {k: p[k] - p0[k] for k in p}
 
@@ -70,8 +132,13 @@ def fedavg(cfg, device):
     model = build_model(cfg["arch"], num_classes=int(y.max()) + 1).to(device)
     out = ckpt_dir(cfg["dataset"], cfg["arch"], cfg.get("dp_epsilon"))
     os.makedirs(out, exist_ok=True)
+    dp = dp_params(cfg)
+    if dp is not None:
+        print(f"DP: epsilon={cfg['dp_epsilon']} delta={dp['delta']} C={dp['max_grad_norm']} "
+              f"sigma={dp['noise_multiplier']:.4f} ({dp['steps']} passos)", flush=True)
     with open(os.path.join(out, "fl_config.json"), "w") as f:
-        json.dump(cfg, f, indent=2)  # o run_trial confere a partição com isto
+        # o run_trial confere a partição com isto e lê daqui o ruído da DP
+        json.dump({**cfg, "dp": dp}, f, indent=2)
     # Determinismo: sem isto, o retreino (para salvar rodadas novas) pode divergir do original.
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
@@ -86,8 +153,7 @@ def fedavg(cfg, device):
             n = cfg.get("n_local") or len(idx)
             idx = torch.from_numpy(rng.choice(idx, size=min(n, len(idx)), replace=False))  # embaralha
             xb, yb = to_float(X[idx]).to(device), y[idx].to(device)
-            dw = local_train(copy.deepcopy(model), xb, yb, cfg["B"], cfg["epochs"], cfg["lr"],
-                             cfg.get("dp"))
+            dw = local_train(copy.deepcopy(model), xb, yb, cfg["B"], cfg["epochs"], cfg["lr"], dp)
             soma = {n_: len(idx) * v for n_, v in dw.items()} if soma is None else \
                 {n_: soma[n_] + len(idx) * v for n_, v in dw.items()}
             total += len(idx)

@@ -12,5 +12,6 @@ lpips==0.1.4
 hydra-core==1.3.8
 omegaconf==2.3.1
 matplotlib==3.9.2          # só para experiments/analyze.py
+opacus                     # E3: só o contador de privacidade (RDP); fixar a versão instalada
 # breaching não tem versão atual no PyPI; instala direto do GitHub
 breaching @ git+https://github.com/JonasGeiping/breaching.git

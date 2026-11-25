@@ -159,10 +159,117 @@ def check_resnet():
     torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = tf32_orig
 
 
+def check_dp():
+    """DP-SGD (E3) em fp64 na CPU, com modelos pequenos."""
+    from gia.fl import _clipped_grad
+    from gia.sensitivity import update_sensitivity
+    print("\n[6] DP-SGD (n=8, B=4, epochs=2 -> tau=4, CPU fp64)")
+    cpu = torch.device("cpu")
+    x, y = dados(8)
+    x, y = x.to(cpu, torch.float64), y.to(cpu)
+    sem_ruido = lambda c: dict(max_grad_norm=c, noise_multiplier=0.0)  # noqa: E731
+    for arch in ["cnn", "resnet18"]:
+        m = modelo(arch).to(cpu, torch.float64)
+        base = local_train(build_copy(m), x, y, 4, 2, 0.1)
+        d1 = diff_rel(base, local_train(build_copy(m), x, y, 4, 2, 0.1, sem_ruido(1e9)))
+        a = local_train(build_copy(m), x, y, 4, 2, 0.1, sem_ruido(0.5))
+        d2 = diff_rel(a, functional_local_update(m, x, y, 4, 2, 0.1, clip=0.5))
+        # clipping por amostra feito à mão, um gradiente de cada vez
+        p = {k: v.detach() for k, v in m.named_parameters()}
+        soma = None
+        for i in range(4):
+            mm = build_copy(m)
+            torch.nn.functional.cross_entropy(mm(x[i:i + 1]), y[i:i + 1]).backward()
+            g = {k: v.grad for k, v in mm.named_parameters()}
+            f = min(1.0, 0.5 / (sum(t.pow(2).sum() for t in g.values()).sqrt().item() + 1e-6))
+            soma = {k: f * g[k] for k in g} if soma is None else {k: soma[k] + f * g[k] for k in g}
+        d3 = diff_rel({k: v / 4 for k, v in soma.items()}, _clipped_grad(m, p, x[:4], y[:4], 0.5))
+        print(f"  {arch:9s} C=inf,sigma=0 x sem DP: {d1:.1e} {'OK' if d1 < 1e-10 else 'FALHOU'} | "
+              f"C=0.5 x funcional: {d2:.1e} {'OK' if d2 < 1e-10 else 'FALHOU'} | "
+              f"vmap x laço: {d3:.1e} {'OK' if d3 < 1e-10 else 'FALHOU'}")
+    m = modelo("cnn").to(cpu, torch.float64)
+    dp = dict(max_grad_norm=0.5, noise_multiplier=1.0)
+    torch.manual_seed(1)
+    r1 = local_train(build_copy(m), x, y, 4, 2, 0.1, dp)
+    torch.manual_seed(1)
+    r2 = local_train(build_copy(m), x, y, 4, 2, 0.1, dp)
+    limpo = local_train(build_copy(m), x, y, 4, 2, 0.1, sem_ruido(0.5))
+    print(f"  mesma seed -> mesmo Δw ruidoso: {'OK' if diff_rel(r1, r2) == 0 else 'FALHOU'} | "
+          f"||ruído||/||Δw sem ruído|| = {diff_rel(limpo, r1):.2f}")
+    s = update_sensitivity(m, x, y, 4, 2, 0.1, n_probes=2, clip=0.5)
+    print(f"  usens com clipping (jvp passa pelo vmap): total = {s['total']:.3e}  "
+          f"{'OK' if torch.isfinite(torch.tensor(s['total'])) else 'FALHOU'}")
+
+
+def check_resnet_tau20():
+    """Perfil silo do E3: ResNet-18, n=128, B=32, epochs=5 (tau=20), GPU, sem TF32.
+
+    Compara o fp32 com uma referência em fp64 (mesma GPU) e com o multi-step do breaching,
+    que é o que o ataque usa. Mede também tempo e memória de 1 probe da sensibilidade de Δw."""
+    import time
+    from breaching.attacks.auxiliaries.objectives import Euclidean
+    from gia.sensitivity import update_sensitivity
+    print("\n[7] ResNet-18 com tau=20 (n=128, B=32, epochs=5, GPU fp32 sem TF32)")
+    n, B, ep, lr = 128, 32, 5, 0.1
+    x, y = dados(n)
+    m = modelo("resnet18")
+    a = local_train(build_copy(m), x, y, B, ep, lr)
+    b = functional_local_update(m, x, y, B, ep, lr)
+    m64 = build_copy(m).double()
+    ref = local_train(m64, x.double(), y, B, ep, lr)
+    ref = {k: v.float() for k, v in ref.items()}
+    tau = ep * (n // B)
+    hyper = dict(lr=lr, steps=tau, data_per_step=B,
+                 labels=[y[(t * B) % n:(t * B) % n + B] for t in range(tau)])
+    obj = Euclidean()
+    obj.initialize(torch.nn.CrossEntropyLoss(), OmegaConf.create(dict(mixed_precision=False)), hyper)
+    sim, _ = obj._grad_fn(m, x, y)
+    sim = {k: s.detach() for (k, _), s in zip(m.named_parameters(), sim)}
+    w = {k: v.detach() for k, v in m.named_parameters()}
+    escala = (sum(a[k].pow(2).sum() for k in a).sqrt() / sum(w[k].pow(2).sum() for k in w).sqrt()).item()
+    cos = (sum((a[k] * sim[k]).sum() for k in a) /
+           (sum(a[k].pow(2).sum() for k in a).sqrt() * sum(sim[k].pow(2).sum() for k in a).sqrt())).item()
+    print(f"  local_train fp32 x fp64:      erro relativo = {diff_rel(ref, a):.2e}")
+    print(f"  local_train x funcional fp32: erro relativo = {diff_rel(a, b):.2e}")
+    print(f"  local_train x breaching fp32: erro relativo = {diff_rel(a, sim):.2e}  cosseno = {cos:.6f}")
+    print(f"  ||Δw||/||w|| = {escala:.3f}")
+    del b, ref, m64, sim
+    for clip in [None, 1.0]:
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+        t0 = time.time()
+        update_sensitivity(m, x, y, B, ep, lr, n_probes=1, clip=clip)
+        torch.cuda.synchronize()
+        print(f"  usens, 1 probe, clip={clip}: {time.time() - t0:.1f} s, "
+              f"pico de memória {torch.cuda.max_memory_allocated() / 2**30:.1f} GB")
+
+
+def dp_table():
+    """Ruído (sigma) que o contador RDP dá para cada epsilon, nos dois perfis do E3."""
+    from gia.fl import dp_params
+    perfis = {"silo   (n=128, B=32, ep=5)": dict(n_local=128, B=32, epochs=5),
+              "device (n=32,  B=16, ep=2)": dict(n_local=32, B=16, epochs=2)}
+    print("\n[8] epsilon (50 rodadas) -> sigma e epsilon de 1 rodada (delta=1e-5, "
+          "cliente em todas as rodadas)")
+    for nome, p in perfis.items():
+        print(f"  {nome}")
+        for eps in [0.5, 1, 2, 4, 8, 16, 32, 64, 128]:
+            dp = dp_params(dict(p, rounds=50, dp_epsilon=eps))
+            print(f"    eps={eps:<5g} sigma={dp['noise_multiplier']:.3f}  "
+                  f"eps_1_rodada={dp['epsilon_round']:.2f}")
+
+
 if __name__ == "__main__":
     print(f"device: {DEVICE}")
     if "--resnet" in sys.argv:  # só o diagnóstico da ResNet-18
         check_resnet()
+        sys.exit()
+    if "--dp" in sys.argv:  # E3: DP-SGD e tabela epsilon -> sigma (CPU, leve)
+        check_dp()
+        dp_table()
+        sys.exit()
+    if "--tau20" in sys.argv:  # E3: ResNet-18 do perfil silo (GPU, pesado)
+        check_resnet_tau20()
         sys.exit()
     check_functional()
     check_breaching_multistep()

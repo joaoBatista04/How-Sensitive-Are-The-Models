@@ -10,7 +10,7 @@ import torchvision
 
 from gia.attacks import run_attack
 from gia.data import dataset_mean, load_dataset, pick_client_data
-from gia.fl import ckpt_dir, local_train
+from gia.fl import ckpt_dir, dp_params, local_train
 from gia.metrics import _lpips_net, image_metrics
 from gia.models import build_model
 from gia.sensitivity import layer_sensitivity, update_sensitivity
@@ -30,16 +30,39 @@ def make_meta(cfg, X, y, xb, yb, seed):
     )
 
 
-def load_round(model, cfg):
-    """Carrega o modelo global da rodada cfg["round"] do treino FL correspondente."""
+def fl_config(cfg):
+    """fl_config.json do treino FL correspondente, conferindo que a partição bate."""
     pasta = ckpt_dir(cfg["dataset"], cfg["arch"], cfg.get("dp_epsilon"))
     with open(os.path.join(pasta, "fl_config.json")) as f:
         fl = json.load(f)
     diferentes = [k for k in CHAVES_PARTICAO if fl.get(k) != cfg.get(k)]
     if diferentes:
         raise ValueError(f"partição do FL ({pasta}) difere da do ataque em {diferentes}")
+    return pasta, fl
+
+
+def load_round(model, cfg):
+    """Carrega o modelo global da rodada cfg["round"] do treino FL correspondente."""
+    pasta, _ = fl_config(cfg)
     path = os.path.join(pasta, f"round_{int(cfg['round']):03d}.pt")
     model.load_state_dict(torch.load(path, map_location=DEVICE))
+
+
+def load_dp(cfg):
+    """Clipping e ruído da atualização atacada (None sem DP).
+
+    O sigma é calculado a partir da própria config do ataque (dp_epsilon, fl_rounds, n_local,
+    B, epochs), então a rodada 0 não precisa de treino FL (varredura densa de epsilon). Nas
+    outras rodadas, confere que bate com o ruído usado no treino que gerou o checkpoint."""
+    if cfg.get("dp_epsilon") is None:
+        return None
+    dp = dp_params({**cfg, "rounds": cfg["fl_rounds"]})
+    if cfg["round"] != 0:
+        treino = fl_config(cfg)[1]["dp"]
+        for k in ("noise_multiplier", "max_grad_norm", "delta"):
+            if not math.isclose(treino[k], dp[k], rel_tol=1e-9):
+                raise ValueError(f"DP do ataque difere da do treino FL em {k}: {dp[k]} x {treino[k]}")
+    return dp
 
 
 def build_trial(cfg, seed):
@@ -54,17 +77,18 @@ def build_trial(cfg, seed):
     model = build_model(cfg["arch"], num_classes=int(y.max()) + 1).to(DEVICE)
     if cfg["round"] != 0:
         load_round(model, cfg)
-    if cfg.get("dp_epsilon") is not None:
-        raise NotImplementedError("DP entra no E3")
     xb, yb = pick_client_data(X, y, cfg, seed)
     return X, y, model, xb.to(DEVICE), yb.to(DEVICE)
 
 
-def sensitivity_columns(model, xb, yb, cfg, seed):
+def sensitivity_columns(model, xb, yb, cfg, seed, dp=None):
+    """sens_*: gradiente da perda (mesma definição em todos os experimentos).
+    usens_*: Δw; com DP, a parte determinística (clipping sem o ruído, que não depende de x)."""
     B, ep, lr = cfg["B"], cfg["epochs"], cfg["lr"]
     t0 = time.time()
     sens = layer_sensitivity(model, xb, yb, seed=seed)
-    usens = update_sensitivity(model, xb, yb, B, ep, lr, seed=seed)
+    usens = update_sensitivity(model, xb, yb, B, ep, lr, seed=seed,
+                               clip=dp["max_grad_norm"] if dp else None)
     return {**{f"sens_{k}": v for k, v in sens.items()},
             **{f"usens_{k}": v for k, v in usens.items()},
             "sens_time_s": time.time() - t0}
@@ -73,10 +97,16 @@ def sensitivity_columns(model, xb, yb, cfg, seed):
 def run_trial(cfg, seed, image_dir=None, sensitivity=False):
     X, y, model, xb, yb = build_trial(cfg, seed)
     B, ep, lr = cfg["B"], cfg["epochs"], cfg["lr"]
-    update = local_train(copy.deepcopy(model), xb, yb, B, ep, lr)
+    dp = load_dp(cfg)
+    # Com DP, o ruído sai do gerador global, já fixado pela seed em build_trial.
+    update = local_train(copy.deepcopy(model), xb, yb, B, ep, lr, dp)
     meta = make_meta(cfg, X, y, xb, yb, seed)
-    # Antes do ataque, para garantir que é o modelo do servidor intocado.
-    extra = sensitivity_columns(model, xb, yb, cfg, seed) if sensitivity else {}
+    # Antes do ataque, para garantir que é o modelo do servidor intocado. O atacante ignora a
+    # DP (decisão do E3): simula SGD puro e compara com o Δw ruidoso.
+    extra = sensitivity_columns(model, xb, yb, cfg, seed, dp) if sensitivity else {}
+    if dp is not None:
+        extra.update(noise_multiplier=dp["noise_multiplier"], max_grad_norm=dp["max_grad_norm"],
+                     dp_delta=dp["delta"], dp_epsilon_round=dp["epsilon_round"])
 
     t0 = time.time()
     x_rec, y_rec = run_attack(cfg["attack"], model, update, meta, cfg.get("attack_cfg"))
