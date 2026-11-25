@@ -1,0 +1,39 @@
+# Calibração do E3: quantas iterações o IG precisa para estabilizar, e quanto custa cada trial
+# (ataque e sensibilidade) nos dois perfis. Rodada 0, sem DP: não precisa de treino FL.
+# Unidades, na ordem do --shard:
+#   0-2  device, IG com 1000 / 3000 / 10000 iterações    -> 5060
+#   3    device, iDLG                                     -> 5060
+#   4    silo,   iDLG                                     -> 4090 (não cabe nos 8 GB da 5060)
+#   5-7  silo,   IG com 1000 / 3000 / 10000 iterações    -> 4090
+experiment: e3_calib
+attacks: [idlg, ig]
+seeds: [0]
+min_targets: 1             # 1 trial por unidade (128 alvos no silo, 32 no device)
+sensitivity: true
+
+attack_cfg:
+  idlg: {iterations: 300}
+
+base:                      # perfil silo
+  dataset: lfw
+  arch: resnet18
+  round: 0
+  B: 32
+  epochs: 5
+  n_local: 128
+  alpha: 0.5
+  n_clients: 10
+  test_frac: 0.2
+  lr: 0.1
+  dp_epsilon: null
+  dp_sigma: null
+  max_grad_norm: 1.0
+  dp_delta: 1.0e-5
+  fl_rounds: 50
+
+grids:
+  - {arch: [cnn], B: [16], epochs: [2], n_local: [32], attack: [ig],
+     attack_cfg: [{iterations: 1000}, {iterations: 3000}, {iterations: 10000}]}
+  - {arch: [cnn], B: [16], epochs: [2], n_local: [32], attack: [idlg]}
+  - {attack: [idlg]}
+  - {attack: [ig], attack_cfg: [{iterations: 1000}, {iterations: 3000}, {iterations: 10000}]}

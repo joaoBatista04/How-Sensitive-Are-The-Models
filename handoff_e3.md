@@ -155,11 +155,15 @@ checkpoints também vão para o git.
 - **DP:** DP-SGD feito à mão em `gia/fl.py` (clipping por amostra com `vmap`, mesma regra do
   Opacus), lotes fixos. O Opacus só faz a contabilidade (RDP), supondo que o cliente participa
   de todas as rodadas. δ=1e-5, C=1,0. O atacante ignora a DP (simula SGD puro).
-- **Colunas de DP:** `dp_epsilon` (meta das 50 rodadas, eixo principal), `noise_multiplier` (σ),
-  `dp_epsilon_round` (ε de uma única atualização) e `max_grad_norm`, `dp_delta`.
-- **Grade de ε:** varredura densa na rodada 0, sem treino FL, porque o σ é calculado a partir
-  da config do ataque (`fl_rounds`): ε ∈ {0,5, 1, 2, 4, 8, 16, 32, 64, 128} + sem DP. Grade
-  grossa: 5 níveis × rodadas {5, 10, 15, 30, 50}, um treino FL por nível.
+- **A grade é definida por σ (`dp_sigma`), não por ε.** Mesmo com ε=65.536, o ruído ainda era
+  8,6× o sinal no silo (σ·√d/B, d = nº de parâmetros), então a transição do ataque fica em
+  σ ~0,001–0,1, onde o ε é astronômico. O ε continua sendo calculado e gravado.
+- **Colunas de DP:** `noise_multiplier` (σ), `dp_epsilon_total` (50 rodadas),
+  `dp_epsilon_round` (ε de uma única atualização), `max_grad_norm` e `dp_delta`.
+- **Varredura densa** na rodada 0, sem treino FL (o σ sai da config do ataque, com `fl_rounds`):
+  σ ∈ {0,001, 0,003, 0,01, 0,03, 0,1, 0,3, 1, 5} + sem DP (σ=5 ≈ ε 8). **Grade grossa:**
+  5 níveis de σ escolhidos em torno da transição vista na varredura × rodadas {5, 10, 15, 30,
+  50}, um treino FL por nível (`train_fl.py configs/fl_silo.yaml --set dp_sigma=...`).
 - **"Seguro":** limiar fixo escolhido pelo João: config segura se o SSIM médio do ataque for
   ≤ 0,4 (o IC 95% vai junto na tabela). O "ε seguro" é o maior ε que ainda fica ≤ 0,4.
 - **Ataques:** iDLG (fiel, 0% esperado com B>1) e IG. Iterações do IG: o menor número que

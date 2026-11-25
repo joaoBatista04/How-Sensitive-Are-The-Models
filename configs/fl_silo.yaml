@@ -1,0 +1,20 @@
+# Treino FL do perfil cross-silo do E3 (LFW, ResNet-18 com GroupNorm).
+# Sem DP como está; os níveis de DP da grade grossa usam --set dp_sigma=<valor>.
+# A partição (n_clients, alpha, test_frac) precisa ser igual à base do e3_silo.yaml.
+dataset: lfw
+arch: resnet18
+dp_epsilon: null
+dp_sigma: null             # ruído do DP-SGD (noise_multiplier); o epsilon é calculado
+max_grad_norm: 1.0         # clipping por amostra (C)
+dp_delta: 1.0e-5
+alpha: 0.5
+n_clients: 10
+clients_per_round: 10      # todos os clientes em toda rodada
+test_frac: 0.2
+rounds: 50
+B: 32
+epochs: 5
+n_local: 128               # tau = 5 * 128/32 = 20
+lr: 0.1
+seed: 0
+save_rounds: [5, 10, 15, 30, 50]

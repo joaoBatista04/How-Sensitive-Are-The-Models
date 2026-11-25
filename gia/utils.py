@@ -44,9 +44,11 @@ def experiment_units(cfg):
     unidades, vistos = [], set()
     for c in expand(cfg["base"], cfg["grids"]):
         ataques = [c.pop("attack")] if "attack" in c else cfg["attacks"]
+        proprio = c.pop("attack_cfg", None)  # grade com attack_cfg (calibração das iterações)
         for atk in ataques:
             c2 = {**c, "attack": atk, "experiment": cfg["experiment"],
-                  "attack_cfg": cfg.get("attack_cfg", {}).get(atk, {})}
+                  "attack_cfg": proprio if proprio is not None
+                  else cfg.get("attack_cfg", {}).get(atk, {})}
             chave = json.dumps(c2, sort_keys=True)
             if chave not in vistos:
                 vistos.add(chave)

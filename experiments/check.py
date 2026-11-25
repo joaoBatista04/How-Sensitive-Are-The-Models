@@ -245,22 +245,25 @@ def check_resnet_tau20():
 
 
 def dp_table():
-    """Ruído (sigma) que o contador RDP dá para cada epsilon, nos dois perfis do E3."""
+    """Grade de sigma da varredura do E3: epsilon (50 rodadas e 1 rodada) e ruído/sinal."""
+    import time
     from gia.fl import dp_params
     perfis = {"silo   (resnet18, n=128, B=32, ep=5)": ("resnet18", dict(n_local=128, B=32, epochs=5)),
               "device (cnn,      n=32,  B=16, ep=2)": ("cnn", dict(n_local=32, B=16, epochs=2))}
-    print("\n[8] epsilon (50 rodadas) -> sigma, epsilon de 1 rodada e ruído/sinal "
+    print("\n[8] sigma -> epsilon (50 rodadas), epsilon de 1 rodada e ruído/sinal "
           "(delta=1e-5, cliente em todas as rodadas)")
     print("    ruído/sinal = sigma*sqrt(d)/B: norma do ruído sobre a norma máxima da média "
           "dos gradientes cortados (d = nº de parâmetros)")
     for nome, (arch, p) in perfis.items():
         d = sum(t.numel() for t in build_model(arch, C).parameters())
         print(f"  {nome}  d={d}")
-        for eps in [0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 1024, 4096, 16384, 65536]:
-            dp = dp_params(dict(p, rounds=50, dp_epsilon=eps))
-            s = dp["noise_multiplier"]
-            print(f"    eps={eps:<6g} sigma={s:8.4f}  eps_1_rodada={dp['epsilon_round']:9.2f}  "
-                  f"ruído/sinal={s * d ** 0.5 / p['B']:8.2f}")
+        for sigma in [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 5]:
+            t0 = time.time()
+            dp = dp_params(dict(p, rounds=50, dp_sigma=sigma))
+            print(f"    sigma={sigma:<6g} eps={dp['epsilon']:10.4g}  "
+                  f"eps_1_rodada={dp['epsilon_round']:10.4g}  "
+                  f"ruído/sinal={sigma * d ** 0.5 / p['B']:8.2f}  ({time.time() - t0:.1f} s)",
+                  flush=True)
 
 
 if __name__ == "__main__":

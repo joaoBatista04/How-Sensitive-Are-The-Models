@@ -45,29 +45,39 @@ def _dp_local_train(model, x, y, B, epochs, lr, dp):
     return {k: p[k] - p0[k] for k in p}
 
 
-def dp_params(cfg):
-    """Parâmetros de DP de um treino FL: None sem DP; senão clipping, ruído e delta.
-
-    O ruído vem do epsilon pedido pelo contador RDP do Opacus, supondo (conservador) que o
-    cliente participa de todas as rodadas: passos = rodadas * epochs * ceil(n_local / B) e
-    taxa de amostragem = B / n_local. Com lotes fixos, a conta é uma aproximação (o Opacus
-    supõe amostragem de Poisson), o que o artigo precisa dizer.
-    """
-    if cfg.get("dp_epsilon") is None:
-        return None
+def _epsilon(sigma, q, passos, delta):
+    """Epsilon do contador RDP do Opacus (ordens padrão: é um limite superior válido)."""
     from opacus.accountants import RDPAccountant
-    from opacus.accountants.utils import get_noise_multiplier
+    acc = RDPAccountant()
+    acc.history = [(sigma, q, passos)]
+    return acc.get_epsilon(delta)
+
+
+def dp_params(cfg):
+    """Parâmetros de DP de um treino FL: None sem DP; senão clipping, ruído, delta e epsilons.
+
+    O ruído vem de `dp_sigma` (direto) ou de `dp_epsilon` (meta, convertida pelo contador RDP).
+    A varredura do E3 usa dp_sigma: a transição do ataque fica em sigma ~0,001-0,1, onde o
+    epsilon passa de 1e5 e não serve para definir a grade. A contabilidade supõe
+    (conservador) que o cliente participa de todas as rodadas: passos = rodadas * tau e taxa de
+    amostragem = B / n_local. Com lotes fixos, é uma aproximação (o Opacus supõe Poisson).
+    """
+    if cfg.get("dp_epsilon") is None and cfg.get("dp_sigma") is None:
+        return None
     n, B = cfg["n_local"], cfg["B"]
     delta = cfg.get("dp_delta", 1e-5)
     tau = cfg["epochs"] * math.ceil(n / B)
     passos = cfg["rounds"] * tau
-    sigma = get_noise_multiplier(target_epsilon=cfg["dp_epsilon"], target_delta=delta,
-                                 sample_rate=B / n, steps=passos, accountant="rdp")
-    # Garantia de uma única atualização (tau passos): é o que protege contra quem ataca um Δw.
-    uma = RDPAccountant()
-    uma.history = [(sigma, B / n, tau)]
+    if cfg.get("dp_sigma") is not None:
+        sigma = float(cfg["dp_sigma"])
+    else:
+        from opacus.accountants.utils import get_noise_multiplier
+        sigma = get_noise_multiplier(target_epsilon=cfg["dp_epsilon"], target_delta=delta,
+                                     sample_rate=B / n, steps=passos, accountant="rdp")
     return dict(max_grad_norm=cfg.get("max_grad_norm", 1.0), noise_multiplier=sigma,
-                delta=delta, steps=passos, epsilon_round=uma.get_epsilon(delta))
+                delta=delta, steps=passos, epsilon=_epsilon(sigma, B / n, passos, delta),
+                # uma única atualização (tau passos): o que protege contra quem ataca um Δw
+                epsilon_round=_epsilon(sigma, B / n, tau, delta))
 
 
 def local_train(model, x, y, B, epochs, lr, dp=None):
@@ -108,8 +118,13 @@ def functional_local_update(model, x, y, B, epochs, lr, clip=None):
     return {k: p[k] - p0[k] for k in p}
 
 
-def ckpt_dir(dataset, arch, dp_epsilon=None):
-    nome = f"{dataset}_{arch}" + (f"_dp{dp_epsilon}" if dp_epsilon is not None else "")
+def ckpt_dir(cfg):
+    """checkpoints/<dataset>_<arch>[_dp<eps>][_sigma<sigma>]/"""
+    nome = f"{cfg['dataset']}_{cfg['arch']}"
+    if cfg.get("dp_epsilon") is not None:
+        nome += f"_dp{cfg['dp_epsilon']}"
+    if cfg.get("dp_sigma") is not None:
+        nome += f"_sigma{cfg['dp_sigma']}"
     return os.path.join(CKPT_ROOT, nome)
 
 
@@ -130,12 +145,13 @@ def fedavg(cfg, device):
     teste = torch.from_numpy(train_test_split(y.numpy(), cfg["test_frac"])[1])
     clientes = client_partition(y, cfg)
     model = build_model(cfg["arch"], num_classes=int(y.max()) + 1).to(device)
-    out = ckpt_dir(cfg["dataset"], cfg["arch"], cfg.get("dp_epsilon"))
+    out = ckpt_dir(cfg)
     os.makedirs(out, exist_ok=True)
     dp = dp_params(cfg)
     if dp is not None:
-        print(f"DP: epsilon={cfg['dp_epsilon']} delta={dp['delta']} C={dp['max_grad_norm']} "
-              f"sigma={dp['noise_multiplier']:.4f} ({dp['steps']} passos)", flush=True)
+        print(f"DP: sigma={dp['noise_multiplier']:.4f} epsilon={dp['epsilon']:.4g} "
+              f"(1 rodada: {dp['epsilon_round']:.4g}) delta={dp['delta']} "
+              f"C={dp['max_grad_norm']} ({dp['steps']} passos)", flush=True)
     with open(os.path.join(out, "fl_config.json"), "w") as f:
         # o run_trial confere a partição com isto e lê daqui o ruído da DP
         json.dump({**cfg, "dp": dp}, f, indent=2)
@@ -162,7 +178,8 @@ def fedavg(cfg, device):
                 p.add_(soma[nome] / total)
         acc = accuracy(model, X[teste], y[teste], device)
         historico.append(dict(dataset=cfg["dataset"], arch=cfg["arch"],
-                              dp_epsilon=cfg.get("dp_epsilon"), round=r, test_acc=acc))
+                              dp_epsilon=cfg.get("dp_epsilon"), dp_sigma=cfg.get("dp_sigma"),
+                              round=r, test_acc=acc))
         print(f"rodada {r:3d}  acurácia de teste {acc:.4f}", flush=True)
         if r in cfg["save_rounds"]:
             path = os.path.join(out, f"round_{r:03d}.pt")

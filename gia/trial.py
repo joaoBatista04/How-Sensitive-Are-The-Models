@@ -32,7 +32,7 @@ def make_meta(cfg, X, y, xb, yb, seed):
 
 def fl_config(cfg):
     """fl_config.json do treino FL correspondente, conferindo que a partição bate."""
-    pasta = ckpt_dir(cfg["dataset"], cfg["arch"], cfg.get("dp_epsilon"))
+    pasta = ckpt_dir(cfg)
     with open(os.path.join(pasta, "fl_config.json")) as f:
         fl = json.load(f)
     diferentes = [k for k in CHAVES_PARTICAO if fl.get(k) != cfg.get(k)]
@@ -51,13 +51,12 @@ def load_round(model, cfg):
 def load_dp(cfg):
     """Clipping e ruído da atualização atacada (None sem DP).
 
-    O sigma é calculado a partir da própria config do ataque (dp_epsilon, fl_rounds, n_local,
-    B, epochs), então a rodada 0 não precisa de treino FL (varredura densa de epsilon). Nas
-    outras rodadas, confere que bate com o ruído usado no treino que gerou o checkpoint."""
-    if cfg.get("dp_epsilon") is None:
-        return None
-    dp = dp_params({**cfg, "rounds": cfg["fl_rounds"]})
-    if cfg["round"] != 0:
+    O sigma (dp_sigma, ou dp_epsilon convertido) e os epsilons são calculados a partir da
+    própria config do ataque (fl_rounds, n_local, B, epochs), então a rodada 0 não precisa de
+    treino FL (varredura densa). Nas outras rodadas, confere que bate com o ruído usado no
+    treino que gerou o checkpoint."""
+    dp = dp_params({**cfg, "rounds": cfg.get("fl_rounds")})
+    if dp is not None and cfg["round"] != 0:
         treino = fl_config(cfg)[1]["dp"]
         for k in ("noise_multiplier", "max_grad_norm", "delta"):
             if not math.isclose(treino[k], dp[k], rel_tol=1e-9):
@@ -106,7 +105,8 @@ def run_trial(cfg, seed, image_dir=None, sensitivity=False):
     extra = sensitivity_columns(model, xb, yb, cfg, seed, dp) if sensitivity else {}
     if dp is not None:
         extra.update(noise_multiplier=dp["noise_multiplier"], max_grad_norm=dp["max_grad_norm"],
-                     dp_delta=dp["delta"], dp_epsilon_round=dp["epsilon_round"])
+                     dp_delta=dp["delta"], dp_epsilon_total=dp["epsilon"],
+                     dp_epsilon_round=dp["epsilon_round"])
 
     t0 = time.time()
     x_rec, y_rec = run_attack(cfg["attack"], model, update, meta, cfg.get("attack_cfg"))
