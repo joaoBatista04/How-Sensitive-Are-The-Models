@@ -23,7 +23,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gia.metrics import success_threshold  # noqa: E402
-from gia.trial import GPU, run_trial  # noqa: E402
+from gia.trial import GPU, checkpoint_path, checkpoint_ready, run_trial  # noqa: E402
 from gia.utils import (append_csv, done_ssims, early_stop_reached, experiment_units,  # noqa: E402
                        trial_id, unit_seeds)
 
@@ -48,7 +48,7 @@ def run_unit(c2, cfg, ssims, thr, args, sens):
             append_csv(rows, args.out)
             valores = [r["ssim"] for r in rows]
             print(f"{c2['dataset']:8s} {c2['arch']:13s} {c2['attack']:5s} B={c2['B']:<3d} "
-                  f"ep={c2['epochs']:<3d} r={c2['round']:<3} seed={s:<5d} "
+                  f"ep={c2['epochs']:<3d} r={c2['round']:<3} sigma={c2.get('dp_sigma')} seed={s:<5d} "
                   f"ssim={sum(valores) / len(valores):.3f} t={rows[0]['time_s']:.1f}s", flush=True)
         if cfg.get("early_stop"):
             sucessos += [v > thr[c2["dataset"]] for v in valores]
@@ -79,12 +79,20 @@ def main():
           f"GPU: {GPU} | sensibilidade: {sens} | limiares: {thr} | "
           f"trials já feitos: {len(ssims)}", flush=True)
 
+    pulou = 0
     for i, c2 in enumerate(unidades):
         if i % shard_n not in meus:  # unidade de outro processo
             continue
         if args.dataset and c2["dataset"] != args.dataset:
             continue
+        if not checkpoint_ready(c2):  # treino FL ainda não feito: rode o mesmo comando depois
+            print(f"pulando unidade {i} (sem checkpoint: {checkpoint_path(c2)})", flush=True)
+            pulou += 1
+            continue
         run_unit(c2, cfg, ssims, thr, args, sens)
+    if pulou:
+        print(f"{pulou} unidades puladas por falta de checkpoint: rode o mesmo comando quando "
+              f"os treinos FL terminarem.", flush=True)
 
 
 if __name__ == "__main__":

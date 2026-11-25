@@ -5,3 +5,5 @@ results/*
 !results/*.csv
 __pycache__/
 logs/
+# Checkpoints da ResNet-18 (E3 silo, ~45 MB cada): o silo só roda na 4090, então ficam lá
+checkpoints/lfw_resnet18*/*.pt

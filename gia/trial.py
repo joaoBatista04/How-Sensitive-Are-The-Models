@@ -41,11 +41,19 @@ def fl_config(cfg):
     return pasta, fl
 
 
+def checkpoint_path(cfg):
+    return os.path.join(ckpt_dir(cfg), f"round_{int(cfg['round']):03d}.pt")
+
+
+def checkpoint_ready(cfg):
+    """A rodada 0 não usa checkpoint; as outras precisam do treino FL já feito."""
+    return cfg["round"] == 0 or os.path.exists(checkpoint_path(cfg))
+
+
 def load_round(model, cfg):
     """Carrega o modelo global da rodada cfg["round"] do treino FL correspondente."""
-    pasta, _ = fl_config(cfg)
-    path = os.path.join(pasta, f"round_{int(cfg['round']):03d}.pt")
-    model.load_state_dict(torch.load(path, map_location=DEVICE))
+    fl_config(cfg)  # confere a partição
+    model.load_state_dict(torch.load(checkpoint_path(cfg), map_location=DEVICE))
 
 
 def load_dp(cfg):
