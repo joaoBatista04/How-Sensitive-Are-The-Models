@@ -37,3 +37,10 @@ grids:
   - {arch: [cnn], B: [16], epochs: [2], n_local: [32], attack: [idlg]}
   - {attack: [idlg]}
   - {attack: [ig], attack_cfg: [{iterations: 1000}, {iterations: 3000}, {iterations: 10000}]}
+  # --- 2ª parte: na rodada 0 o IG falhou no silo (SSIM ~0,03), o que não mostra se ele estabiliza.
+  # Calibra no modelo treinado (rodada 50, sem DP), onde o E2 viu mais vazamento.
+  #   8-9    silo,   IG com 1000 / 3000 na rodada 50    -> 4090
+  #   10-11  device, IG com 1000 / 3000 na rodada 50    -> 5060
+  - {round: [50], attack: [ig], attack_cfg: [{iterations: 1000}, {iterations: 3000}]}
+  - {arch: [cnn], B: [16], epochs: [2], n_local: [32], round: [50], attack: [ig],
+     attack_cfg: [{iterations: 1000}, {iterations: 3000}]}
