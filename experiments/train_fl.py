@@ -25,7 +25,10 @@ def main():
     ap.add_argument("config")
     ap.add_argument("--set", nargs="*", default=[], metavar="CHAVE=VALOR",
                     help="sobrescreve chaves do YAML (ex.: --set dp_sigma=0.01)")
+    ap.add_argument("--acc-csv", default=ACC_CSV,
+                    help="CSV da acurácia (um por máquina, para não conflitar no git)")
     args = ap.parse_args()
+    acc_csv = args.acc_csv
     cfg = yaml.safe_load(open(args.config))
     for item in args.set:
         k, v = item.split("=", 1)
@@ -33,15 +36,15 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     hist = pd.DataFrame(fedavg(cfg, device))
-    if os.path.exists(ACC_CSV):  # tira as linhas antigas deste mesmo treino
-        antigo = pd.read_csv(ACC_CSV)
+    if os.path.exists(acc_csv):  # tira as linhas antigas deste mesmo treino
+        antigo = pd.read_csv(acc_csv)
         mesmo = (antigo["dataset"] == cfg["dataset"]) & (antigo["arch"] == cfg["arch"])
         for k in ("dp_epsilon", "dp_sigma"):
             col = antigo[k] if k in antigo else pd.Series(float("nan"), index=antigo.index)
             mesmo &= col.isna() if cfg.get(k) is None else col == cfg[k]
         hist = pd.concat([antigo[~mesmo], hist], ignore_index=True)
-    os.makedirs(os.path.dirname(ACC_CSV), exist_ok=True)
-    hist.to_csv(ACC_CSV, index=False)
+    os.makedirs(os.path.dirname(acc_csv) or ".", exist_ok=True)
+    hist.to_csv(acc_csv, index=False)
 
 
 if __name__ == "__main__":
