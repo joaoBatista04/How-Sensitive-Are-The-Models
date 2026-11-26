@@ -119,8 +119,12 @@ def functional_local_update(model, x, y, B, epochs, lr, clip=None):
 
 
 def ckpt_dir(cfg):
-    """checkpoints/<dataset>_<arch>[_dp<eps>][_sigma<sigma>]/"""
+    """checkpoints/<dataset>_<arch>[_<ckpt_tag>][_dp<eps>][_sigma<sigma>]/
+
+    ckpt_tag separa treinos com a mesma arquitetura e outro desenho (ex.: device com 500 rodadas)."""
     nome = f"{cfg['dataset']}_{cfg['arch']}"
+    if cfg.get("ckpt_tag"):
+        nome += f"_{cfg['ckpt_tag']}"
     if cfg.get("dp_epsilon") is not None:
         nome += f"_dp{cfg['dp_epsilon']}"
     if cfg.get("dp_sigma") is not None:

@@ -1,8 +1,12 @@
 # Treino FL do perfil cross-device do E3 (LFW, CNN).
 # Sem DP como está; os níveis de DP da grade grossa usam --set dp_sigma=<valor>.
-# A partição (n_clients, alpha, test_frac) precisa ser igual à base do e3_device.yaml.
+# A partição (n_clients, alpha, test_frac) e o ckpt_tag precisam ser iguais aos do e3_device.yaml.
+# 500 rodadas: com 50, a CNN ficou presa na classe majoritária (acurácia 0,18 em todo nível de
+# ruído), porque cada rodada vê só ~100 imagens (3 clientes x 32). Cross-device real também tem
+# muitas rodadas com pouco dado cada.
 dataset: lfw
 arch: cnn
+ckpt_tag: r500             # checkpoints/lfw_cnn_r500[_sigma...]/ (os de 50 rodadas ficam intactos)
 dp_epsilon: null
 dp_sigma: null             # ruído do DP-SGD (noise_multiplier); o epsilon é calculado
 max_grad_norm: 1.0         # clipping por amostra (C)
@@ -11,10 +15,10 @@ alpha: 0.5
 n_clients: 10
 clients_per_round: 3       # 30% dos clientes por rodada
 test_frac: 0.2
-rounds: 50
+rounds: 500
 B: 16
 epochs: 2
 n_local: 32                # tau = 2 * 32/16 = 4
 lr: 0.1
 seed: 0
-save_rounds: [5, 10, 15, 30, 50]
+save_rounds: [50, 100, 150, 300, 500]

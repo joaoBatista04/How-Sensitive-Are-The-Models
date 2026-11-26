@@ -1,6 +1,9 @@
 # E3, perfil cross-device: CNN, B=16, epochs=2, n_local=32 (tau=4), 10 clientes (3 por rodada).
-# Unidades sem checkpoint (treino FL com DP ainda não feito) são puladas: rode o mesmo
-# comando de novo depois. NÃO reordene nem edite as grades depois de rodar: acrescente no fim.
+# FL com 500 rodadas (ckpt_tag r500). A 1ª versão, com 50 rodadas, não aprendeu (presa na
+# classe majoritária); o YAML e os CSVs dela estão em configs/e3_device_r50.yaml e
+# results/e3_device-r50_*.csv.
+# Unidades sem checkpoint são puladas: rode o mesmo comando de novo depois.
+# NÃO reordene nem edite as grades depois de rodar: acrescente no fim.
 experiment: e3_device
 attacks: [idlg, ig]
 seeds: [0]
@@ -17,6 +20,7 @@ attack_cfg:
 base:
   dataset: lfw
   arch: cnn
+  ckpt_tag: r500
   round: 0
   B: 16
   epochs: 2
@@ -29,12 +33,12 @@ base:
   dp_sigma: null           # ruído do DP-SGD; null = sem DP
   max_grad_norm: 1.0
   dp_delta: 1.0e-5
-  fl_rounds: 50            # horizonte da contabilidade do epsilon
+  fl_rounds: 500           # horizonte da contabilidade do epsilon
 
 grids:
   # sem DP, ao longo das rodadas
-  - {round: [0, 5, 10, 15, 30, 50]}
+  - {round: [0, 50, 100, 150, 300, 500]}
   # varredura densa de ruído na rodada 0 (não precisa de treino FL)
   - {dp_sigma: [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 5]}
   # grade grossa: 5 níveis de ruído ao longo das rodadas (um treino FL por nível)
-  - {dp_sigma: [0.001, 0.003, 0.01, 0.1, 1], round: [5, 10, 15, 30, 50]}
+  - {dp_sigma: [0.001, 0.003, 0.01, 0.1, 1], round: [50, 100, 150, 300, 500]}

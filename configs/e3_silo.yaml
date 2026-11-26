@@ -43,3 +43,5 @@ grids:
   - {dp_sigma: [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 5], attack: [ig]}
   - {dp_sigma: [0.001, 0.003, 0.01, 0.1, 1], round: [10, 30, 50], attack: [ig]}
   - {attack: [idlg]}
+  # --- complemento (unidades 30-39): grade grossa também nas rodadas 5 e 15 ---
+  - {dp_sigma: [0.001, 0.003, 0.01, 0.1, 1], round: [5, 15], attack: [ig]}
