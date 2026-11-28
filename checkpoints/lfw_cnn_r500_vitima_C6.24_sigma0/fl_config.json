@@ -1,0 +1,36 @@
+{
+  "dataset": "lfw",
+  "arch": "cnn",
+  "ckpt_tag": "r500",
+  "dp_scope": "victim",
+  "victim_seed": 0,
+  "dp_epsilon": null,
+  "dp_sigma": 0,
+  "max_grad_norm": 6.24,
+  "dp_delta": 1e-05,
+  "alpha": 0.5,
+  "n_clients": 10,
+  "clients_per_round": 3,
+  "test_frac": 0.2,
+  "rounds": 500,
+  "B": 16,
+  "epochs": 2,
+  "n_local": 32,
+  "lr": 0.1,
+  "seed": 0,
+  "save_rounds": [
+    50,
+    100,
+    150,
+    300,
+    500
+  ],
+  "dp": {
+    "max_grad_norm": 6.24,
+    "noise_multiplier": 0.0,
+    "delta": 1e-05,
+    "steps": 2000,
+    "epsilon": Infinity,
+    "epsilon_round": Infinity
+  }
+}
