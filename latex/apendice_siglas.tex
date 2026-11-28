@@ -1,0 +1,71 @@
+% ============================================================================
+% Apêndice - Siglas e símbolos
+% Coloque após as referências (ou antes, conforme a norma), com \input{apendice_siglas}.
+% ============================================================================
+
+\appendix
+\section{Siglas e Símbolos}
+\label{ap:siglas}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}p{0.17\linewidth}p{0.31\linewidth}@{\hspace{0.04\linewidth}}p{0.17\linewidth}p{0.31\linewidth}@{}}
+\hline
+\textbf{Sigla} & \textbf{Significado} & \textbf{Sigla} & \textbf{Significado} \\
+\hline
+FL      & Aprendizado Federado (\textit{Federated Learning}) &
+GIA     & Ataque de Inversão de Gradiente (\textit{Gradient Inversion Attack}) \\
+FedAvg  & \textit{Federated Averaging}, agregação por média ponderada &
+DP      & Privacidade Diferencial (\textit{Differential Privacy}) \\
+SGD     & Descida Estocástica do Gradiente (\textit{Stochastic Gradient Descent}) &
+DP-SGD  & SGD com privacidade diferencial (\textit{clipping} e ruído) \\
+DLG     & \textit{Deep Leakage from Gradients} &
+iDLG    & \textit{Improved Deep Leakage from Gradients} \\
+IG      & \textit{Inverting Gradients} &
+SSIM    & Índice de Similaridade Estrutural (\textit{Structural Similarity Index}) \\
+CNN     & Rede Neural Convolucional (\textit{Convolutional Neural Network}) &
+LeNet-sigmoide & LeNet com ativações sigmoide, usada pelo DLG \\
+ResNet-18 & Rede residual com 18 camadas &
+GroupNorm & Normalização por grupos de canais (\textit{Group Normalization}) \\
+LFW     & Base de rostos \textit{Labeled Faces in the Wild} &
+CIFAR-100 & Base de imagens naturais com 100 classes \\
+\textit{non-IID} & Dados não independentes e identicamente distribuídos entre clientes &
+QP1--QP4 & Subperguntas de pesquisa \\
+E1--E4  & Experimentos 1 a 4 &
+\textit{cross-silo}/ \textit{cross-device} & FL entre poucas instituições com muitos dados / entre muitos dispositivos com poucos dados \\
+\hline
+\end{tabular}
+
+\vspace{6pt}
+
+\begin{tabular}{@{}p{0.17\linewidth}p{0.31\linewidth}@{\hspace{0.04\linewidth}}p{0.17\linewidth}p{0.31\linewidth}@{}}
+\hline
+\textbf{Símbolo} & \textbf{Significado} & \textbf{Símbolo} & \textbf{Significado} \\
+\hline
+$(x, y)$       & Dado (imagem) e rótulo do cliente &
+$x^*$          & Imagem reconstruída pelo ataque \\
+$k$            & Índice do cliente &
+$n$, $n_k$     & Número de amostras locais (do cliente $k$) \\
+$N$            & Total de amostras dos clientes da rodada &
+$B$            & Tamanho do \textit{batch} \\
+$E$            & Número de épocas locais &
+$\eta$         & Taxa de aprendizado \\
+$\tau$         & Passos locais, $\tau=E\lceil n/B\rceil$ &
+$r$            & Rodada de treinamento federado \\
+$w_t$          & Parâmetros do modelo global na rodada $t$ &
+$\Delta w_k$   & Atualização enviada pelo cliente $k$ \\
+$g_t$, $g'_t$  & Gradiente real e sintético &
+$\alpha$       & Parâmetro de concentração da partição de Dirichlet \\
+$C$            & Norma máxima do \textit{clipping} &
+$\sigma$       & Multiplicador de ruído do DP-SGD \\
+$\epsilon$     & Orçamento de privacidade &
+$\delta$       & Probabilidade de violação da garantia de DP \\
+$J$            & Matriz jacobiana em relação à entrada &
+$\|\cdot\|_F$  & Norma de Frobenius \\
+$\rho$         & Correlação de Spearman & & \\
+\hline
+\end{tabular}
+\caption{Siglas e símbolos utilizados no trabalho.}
+\label{tab:siglas}
+\end{table}

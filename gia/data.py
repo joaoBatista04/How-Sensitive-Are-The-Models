@@ -119,14 +119,21 @@ def client_data(X, y, idx, n, seed):
     return to_float(X[escolhidos]), y[escolhidos]
 
 
+def victim_client(y, cfg, seed):
+    """Índice (na lista de client_partition) do cliente que o ataque com esta seed escolhe.
+
+    O treino FL usa a mesma função para saber quem é a vítima (dp_scope: victim)."""
+    n = cfg.get("n_local") or cfg["B"]
+    validos = [k for k, c in enumerate(client_partition(y, cfg)) if len(c) >= n]
+    if not validos:
+        raise ValueError(f"nenhum cliente tem {n} amostras")
+    return validos[np.random.default_rng(seed).integers(len(validos))]
+
+
 def pick_client_data(X, y, cfg, seed):
     """Dados atacados: amostragem aleatória (alpha=None) ou de um cliente non-IID."""
     n = cfg.get("n_local") or cfg["B"]
     if cfg.get("alpha") is None:
         return client_data(X, y, np.arange(len(y)), n, seed)
-    clientes = client_partition(y, cfg)
-    validos = [c for c in clientes if len(c) >= n]
-    if not validos:
-        raise ValueError(f"nenhum cliente tem {n} amostras")
-    rng = np.random.default_rng(seed)
-    return client_data(X, y, validos[rng.integers(len(validos))], n, seed)
+    k = victim_client(y, cfg, seed)
+    return client_data(X, y, client_partition(y, cfg)[k], n, seed)

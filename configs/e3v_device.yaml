@@ -1,0 +1,36 @@
+# "Só a vítima se defende", perfil cross-device: IG nas rodadas-chave dos treinos do
+# fl_device_vitima.yaml, com sensibilidade. A vítima (seed 0) é a mesma do treino; o atacante
+# ignora a DP. C é o mesmo dos treinos: passe --set max_grad_norm=<C>.
+# 25 unidades: 5 sem DP + 4 sigmas x 5 rodadas.
+# Unidades sem checkpoint são puladas. NÃO reordene nem edite as grades depois de rodar.
+experiment: e3v_device
+attacks: [ig]
+seeds: [0]
+min_targets: 30            # 1 trial já tem 32 alvos (sempre o mesmo cliente)
+sensitivity: true          # sens_* e usens_* (com DP: clipping sem o ruído)
+
+attack_cfg:
+  ig: {iterations: 10000}  # igual ao E3 device
+
+base:
+  dataset: lfw
+  arch: cnn
+  ckpt_tag: r500
+  dp_scope: victim
+  round: 50
+  B: 16
+  epochs: 2
+  n_local: 32
+  alpha: 0.5
+  n_clients: 10
+  test_frac: 0.2
+  lr: 0.1
+  dp_epsilon: null
+  dp_sigma: null           # null = linha de base sem DP
+  max_grad_norm: null      # C: --set max_grad_norm=<C>
+  dp_delta: 1.0e-5
+  fl_rounds: 500
+
+grids:
+  - {round: [50, 100, 150, 300, 500]}                                # sem DP
+  - {dp_sigma: [0, 0.01, 0.1, 1], round: [50, 100, 150, 300, 500]}   # sigma=0: só clipping

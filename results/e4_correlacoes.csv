@@ -1,0 +1,211 @@
+modelo,onde,variavel,metrica,camada,n,rho
+lenet_sigmoid,E2 · CIFAR-100,todas,grad,conv1,54,0.14902547663187407
+lenet_sigmoid,E2 · CIFAR-100,todas,grad,conv2,54,-0.044212186171292384
+lenet_sigmoid,E2 · CIFAR-100,todas,grad,conv3,54,-0.023467026024192757
+lenet_sigmoid,E2 · CIFAR-100,todas,grad,fc,54,-0.08306945634905306
+lenet_sigmoid,E2 · CIFAR-100,todas,grad,total,54,-0.010188123493430026
+lenet_sigmoid,E2 · CIFAR-100,todas,Δw,conv1,54,-0.43739279588336183
+lenet_sigmoid,E2 · CIFAR-100,todas,Δw,conv2,54,-0.5043262816847721
+lenet_sigmoid,E2 · CIFAR-100,todas,Δw,conv3,54,-0.528797408042691
+lenet_sigmoid,E2 · CIFAR-100,todas,Δw,fc,54,-0.5502954068991803
+lenet_sigmoid,E2 · CIFAR-100,todas,Δw,total,54,-0.5246045359252905
+lenet_sigmoid,E2 · LFW,todas,grad,conv1,54,0.34294121331149785
+lenet_sigmoid,E2 · LFW,todas,grad,conv2,54,0.2702476822547351
+lenet_sigmoid,E2 · LFW,todas,grad,conv3,54,0.3590586088906786
+lenet_sigmoid,E2 · LFW,todas,grad,fc,54,0.28960582381216815
+lenet_sigmoid,E2 · LFW,todas,grad,total,54,0.348053475252063
+lenet_sigmoid,E2 · LFW,todas,Δw,conv1,54,0.07124070897655803
+lenet_sigmoid,E2 · LFW,todas,Δw,conv2,54,0.05469792262245091
+lenet_sigmoid,E2 · LFW,todas,Δw,conv3,54,0.09045168667810176
+lenet_sigmoid,E2 · LFW,todas,Δw,fc,54,0.01696207356584715
+lenet_sigmoid,E2 · LFW,todas,Δw,total,54,0.05889079473985133
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",grad,conv1,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",grad,conv2,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",grad,conv3,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",grad,fc,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",grad,total,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",Δw,conv1,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",Δw,conv2,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",Δw,conv3,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",Δw,fc,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia B (τ=1, rodada 0)",Δw,total,5,0.9999999999999999
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",grad,conv1,6,0.1690308509457033
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",grad,conv2,6,0.1690308509457033
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",grad,conv3,6,0.1690308509457033
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",grad,fc,6,0.1690308509457033
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",grad,total,6,0.1690308509457033
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",Δw,conv1,6,0.7714285714285715
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",Δw,conv2,6,0.14285714285714288
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",Δw,conv3,6,0.7714285714285715
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",Δw,fc,6,0.7714285714285715
+lenet_sigmoid,LFW,"varia τ (B=1, rodada 0)",Δw,total,6,0.7714285714285715
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",grad,conv1,6,0.14285714285714288
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",grad,conv2,6,0.14285714285714288
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",grad,conv3,6,0.08571428571428573
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",grad,fc,6,0.08571428571428573
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",grad,total,6,0.14285714285714288
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",Δw,conv1,6,0.14285714285714288
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",Δw,conv2,6,0.14285714285714288
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",Δw,conv3,6,0.08571428571428573
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",Δw,fc,6,0.08571428571428573
+lenet_sigmoid,LFW,"varia rodada (B=1, τ=1)",Δw,total,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",grad,conv1,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",grad,conv2,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",grad,conv3,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",grad,fc,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",grad,total,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",Δw,conv1,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",Δw,conv2,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",Δw,conv3,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",Δw,fc,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia B (τ=1, rodada 0)",Δw,total,5,0.8999999999999998
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",grad,conv1,6,-0.6172133998483676
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",grad,conv2,6,-0.6172133998483676
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",grad,conv3,6,-0.3086066999241838
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",grad,fc,6,-0.6172133998483676
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",grad,total,6,-0.6172133998483676
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",Δw,conv1,6,-0.48571428571428577
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",Δw,conv2,6,-0.2571428571428572
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",Δw,conv3,6,-0.3714285714285715
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",Δw,fc,6,-0.48571428571428577
+lenet_sigmoid,CIFAR-100,"varia τ (B=1, rodada 0)",Δw,total,6,-0.5428571428571429
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",grad,conv1,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",grad,conv2,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",grad,conv3,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",grad,fc,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",grad,total,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",Δw,conv1,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",Δw,conv2,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",Δw,conv3,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",Δw,fc,6,0.14285714285714288
+lenet_sigmoid,CIFAR-100,"varia rodada (B=1, τ=1)",Δw,total,6,0.14285714285714288
+cnn,E2 · CIFAR-100,todas,grad,conv1,1,
+cnn,E2 · CIFAR-100,todas,grad,conv2,1,
+cnn,E2 · CIFAR-100,todas,grad,conv3,1,
+cnn,E2 · CIFAR-100,todas,grad,fc,1,
+cnn,E2 · CIFAR-100,todas,grad,total,1,
+cnn,E2 · CIFAR-100,todas,Δw,conv1,1,
+cnn,E2 · CIFAR-100,todas,Δw,conv2,1,
+cnn,E2 · CIFAR-100,todas,Δw,conv3,1,
+cnn,E2 · CIFAR-100,todas,Δw,fc,1,
+cnn,E2 · CIFAR-100,todas,Δw,total,1,
+cnn,E2 · LFW,todas,grad,conv1,1,
+cnn,E2 · LFW,todas,grad,conv2,1,
+cnn,E2 · LFW,todas,grad,conv3,1,
+cnn,E2 · LFW,todas,grad,fc,1,
+cnn,E2 · LFW,todas,grad,total,1,
+cnn,E2 · LFW,todas,Δw,conv1,1,
+cnn,E2 · LFW,todas,Δw,conv2,1,
+cnn,E2 · LFW,todas,Δw,conv3,1,
+cnn,E2 · LFW,todas,Δw,fc,1,
+cnn,E2 · LFW,todas,Δw,total,1,
+cnn,E3 · Device (CNN),todas,grad,conv1,39,-0.29369183645994035
+cnn,E3 · Device (CNN),todas,grad,conv2,39,-0.32037257888452575
+cnn,E3 · Device (CNN),todas,grad,conv3,39,-0.31589184351551136
+cnn,E3 · Device (CNN),todas,grad,fc,39,-0.31813221120001856
+cnn,E3 · Device (CNN),todas,grad,total,39,-0.2831010074059064
+cnn,E3 · Device (CNN),todas,Δw,conv1,39,0.3925101214574899
+cnn,E3 · Device (CNN),todas,Δw,conv2,39,0.46275303643724697
+cnn,E3 · Device (CNN),todas,Δw,conv3,39,0.46761133603238864
+cnn,E3 · Device (CNN),todas,Δw,fc,39,0.5011387222370199
+cnn,E3 · Device (CNN),todas,Δw,total,39,0.4704453441295547
+cnn,,"idealizado → realista (rodada 0, sem DP)",grad,conv1,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",grad,conv2,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",grad,conv3,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",grad,fc,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",grad,total,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",Δw,conv1,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",Δw,conv2,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",Δw,conv3,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",Δw,fc,2,
+cnn,,"idealizado → realista (rodada 0, sem DP)",Δw,total,2,
+cnn,,"varia σ (E3, rodada 0)",grad,conv1,9,
+cnn,,"varia σ (E3, rodada 0)",grad,conv2,9,
+cnn,,"varia σ (E3, rodada 0)",grad,conv3,9,
+cnn,,"varia σ (E3, rodada 0)",grad,fc,9,
+cnn,,"varia σ (E3, rodada 0)",grad,total,9,
+cnn,,"varia σ (E3, rodada 0)",Δw,conv1,9,0.2333333333333333
+cnn,,"varia σ (E3, rodada 0)",Δw,conv2,9,0.15
+cnn,,"varia σ (E3, rodada 0)",Δw,conv3,9,-0.09999999999999999
+cnn,,"varia σ (E3, rodada 0)",Δw,fc,9,-0.17573375583870185
+cnn,,"varia σ (E3, rodada 0)",Δw,total,9,-0.15
+cnn,,"varia rodada (E3, sem DP)",grad,conv1,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",grad,conv2,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",grad,conv3,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",grad,fc,6,-0.3714285714285715
+cnn,,"varia rodada (E3, sem DP)",grad,total,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",Δw,conv1,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",Δw,conv2,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",Δw,conv3,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",Δw,fc,6,-0.4285714285714286
+cnn,,"varia rodada (E3, sem DP)",Δw,total,6,-0.4285714285714286
+resnet18,E2 · LFW,todas,grad,conv1,1,
+resnet18,E2 · LFW,todas,grad,bloco 1,1,
+resnet18,E2 · LFW,todas,grad,bloco 2,1,
+resnet18,E2 · LFW,todas,grad,bloco 3,1,
+resnet18,E2 · LFW,todas,grad,bloco 4,1,
+resnet18,E2 · LFW,todas,grad,fc,1,
+resnet18,E2 · LFW,todas,grad,total,1,
+resnet18,E2 · LFW,todas,Δw,conv1,1,
+resnet18,E2 · LFW,todas,Δw,bloco 1,1,
+resnet18,E2 · LFW,todas,Δw,bloco 2,1,
+resnet18,E2 · LFW,todas,Δw,bloco 3,1,
+resnet18,E2 · LFW,todas,Δw,bloco 4,1,
+resnet18,E2 · LFW,todas,Δw,fc,1,
+resnet18,E2 · LFW,todas,Δw,total,1,
+resnet18,E3 · Silo (ResNet-18),todas,grad,conv1,39,-0.22412924322967478
+resnet18,E3 · Silo (ResNet-18),todas,grad,bloco 1,39,-0.21811028014931766
+resnet18,E3 · Silo (ResNet-18),todas,grad,bloco 2,39,-0.22768201655985532
+resnet18,E3 · Silo (ResNet-18),todas,grad,bloco 3,39,-0.27210283877287117
+resnet18,E3 · Silo (ResNet-18),todas,grad,bloco 4,39,-0.2863597240379169
+resnet18,E3 · Silo (ResNet-18),todas,grad,fc,39,-0.2857487146694149
+resnet18,E3 · Silo (ResNet-18),todas,grad,total,39,-0.2755652251943823
+resnet18,E3 · Silo (ResNet-18),todas,Δw,conv1,39,0.13582995951417004
+resnet18,E3 · Silo (ResNet-18),todas,Δw,bloco 1,39,0.08238866396761134
+resnet18,E3 · Silo (ResNet-18),todas,Δw,bloco 2,39,0.05647773279352227
+resnet18,E3 · Silo (ResNet-18),todas,Δw,bloco 3,39,0.029149797570850206
+resnet18,E3 · Silo (ResNet-18),todas,Δw,bloco 4,39,0.005870445344129554
+resnet18,E3 · Silo (ResNet-18),todas,Δw,fc,39,-0.13785425101214574
+resnet18,E3 · Silo (ResNet-18),todas,Δw,total,39,0.02408906882591093
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,conv1,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,bloco 1,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,bloco 2,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,bloco 3,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,bloco 4,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,fc,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",grad,total,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,conv1,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,bloco 1,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,bloco 2,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,bloco 3,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,bloco 4,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,fc,2,
+resnet18,,"idealizado → realista (rodada 0, sem DP)",Δw,total,2,
+resnet18,,"varia σ (E3, rodada 0)",grad,conv1,9,-0.4140393356054125
+resnet18,,"varia σ (E3, rodada 0)",grad,bloco 1,9,-0.09960238411119948
+resnet18,,"varia σ (E3, rodada 0)",grad,bloco 2,9,-0.10350983390135313
+resnet18,,"varia σ (E3, rodada 0)",grad,bloco 3,9,
+resnet18,,"varia σ (E3, rodada 0)",grad,bloco 4,9,
+resnet18,,"varia σ (E3, rodada 0)",grad,fc,9,
+resnet18,,"varia σ (E3, rodada 0)",grad,total,9,
+resnet18,,"varia σ (E3, rodada 0)",Δw,conv1,9,0.2333333333333333
+resnet18,,"varia σ (E3, rodada 0)",Δw,bloco 1,9,-0.7833333333333333
+resnet18,,"varia σ (E3, rodada 0)",Δw,bloco 2,9,-0.5666666666666667
+resnet18,,"varia σ (E3, rodada 0)",Δw,bloco 3,9,-0.8333333333333333
+resnet18,,"varia σ (E3, rodada 0)",Δw,bloco 4,9,-0.6166666666666666
+resnet18,,"varia σ (E3, rodada 0)",Δw,fc,9,0.26666666666666666
+resnet18,,"varia σ (E3, rodada 0)",Δw,total,9,-0.6166666666666666
+resnet18,,"varia rodada (E3, sem DP)",grad,conv1,6,-0.6571428571428573
+resnet18,,"varia rodada (E3, sem DP)",grad,bloco 1,6,-0.6571428571428573
+resnet18,,"varia rodada (E3, sem DP)",grad,bloco 2,6,-0.6
+resnet18,,"varia rodada (E3, sem DP)",grad,bloco 3,6,-0.6
+resnet18,,"varia rodada (E3, sem DP)",grad,bloco 4,6,-0.6571428571428573
+resnet18,,"varia rodada (E3, sem DP)",grad,fc,6,-0.6571428571428573
+resnet18,,"varia rodada (E3, sem DP)",grad,total,6,-0.6571428571428573
+resnet18,,"varia rodada (E3, sem DP)",Δw,conv1,6,-0.2571428571428572
+resnet18,,"varia rodada (E3, sem DP)",Δw,bloco 1,6,-0.3714285714285715
+resnet18,,"varia rodada (E3, sem DP)",Δw,bloco 2,6,-0.6
+resnet18,,"varia rodada (E3, sem DP)",Δw,bloco 3,6,-0.6
+resnet18,,"varia rodada (E3, sem DP)",Δw,bloco 4,6,-0.2571428571428572
+resnet18,,"varia rodada (E3, sem DP)",Δw,fc,6,-0.2571428571428572
+resnet18,,"varia rodada (E3, sem DP)",Δw,total,6,-0.3714285714285715

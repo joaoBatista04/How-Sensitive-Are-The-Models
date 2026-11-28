@@ -2,7 +2,7 @@
 
 Uso:  .venv/bin/python experiments/run.py configs/e2_relaxamento.yaml results/e2_x.csv \
           [--skip-from results/e2_*.csv] [--shard 0,1,2/8 | --shard @plans/e2_5060_a.txt] \
-          [--dataset lfw] [--images results/img_e2]
+          [--dataset lfw] [--images results/img_e2] [--set max_grad_norm=0.5]
 
 --shard i,j,k/n roda só as unidades cujo índice módulo n está na lista. Com @arquivo, lê a
 lista de um arquivo (gerado pelo experiments/shard_plan.py). Use sempre o mesmo --shard ao
@@ -67,14 +67,21 @@ def main():
                     help="i,j,k/n (unidades desses índices módulo n) ou @arquivo com isso")
     ap.add_argument("--skip-from", nargs="*", default=[],
                     help="CSVs de execuções anteriores cujos trials não rodam de novo")
+    ap.add_argument("--set", nargs="*", default=[], metavar="CHAVE=VALOR",
+                    help="sobrescreve chaves da base do YAML (ex.: --set max_grad_norm=0.5)")
     args = ap.parse_args()
     meus, shard_n = parse_shard(args.shard)
 
     cfg = yaml.safe_load(open(args.config))
+    for item in args.set:
+        k, v = item.split("=", 1)
+        cfg["base"][k] = yaml.safe_load(v)  # 0.5 -> float, null -> None
     sens = bool(cfg.get("sensitivity", False))  # E2 em diante: sens_*, usens_* e gpu
     thr = success_threshold(cfg["early_stop"]["e1_csv"]) if cfg.get("early_stop") else None
     ssims = done_ssims(args.out, *args.skip_from)
     unidades = experiment_units(cfg)
+    if any(c.get("dp_sigma") is not None and c.get("max_grad_norm") is None for c in unidades):
+        raise SystemExit("unidades com DP sem C: passe --set max_grad_norm=<C>")
     print(f"{len(unidades)} unidades (config x ataque) | minhas: {len(meus)} de cada {shard_n} | "
           f"GPU: {GPU} | sensibilidade: {sens} | limiares: {thr} | "
           f"trials já feitos: {len(ssims)}", flush=True)

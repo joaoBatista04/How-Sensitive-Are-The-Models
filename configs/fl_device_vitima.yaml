@@ -1,0 +1,29 @@
+# "Só a vítima se defende", perfil cross-device (LFW, CNN, 500 rodadas).
+# Igual ao fl_device.yaml, mas com dp_scope: victim: só o cliente que o ataque escolhe (seed 0)
+# aplica o DP-SGD; os outros treinam sem DP. Os 3 clientes de cada rodada continuam sorteados
+# como no E3 (a vítima participa de ~30% das rodadas).
+# C (max_grad_norm) fica perto da norma mediana dos gradientes por amostra, medida num treino
+# curto de teste, e é passado na linha de comando. Um treino por nível de ruído:
+#   --set max_grad_norm=<C> dp_sigma=<sigma>      (sigma=0: só clipping)
+# Sem dp_sigma: linha de base sem DP (checkpoints/lfw_cnn_r500_vitima_semdp/).
+# A partição e a vítima precisam ser iguais às do e3v_device.yaml.
+dataset: lfw
+arch: cnn
+ckpt_tag: r500
+dp_scope: victim
+victim_seed: 0             # = seed do ataque (pick_client_data); define quem é a vítima
+dp_epsilon: null
+dp_sigma: null
+max_grad_norm: null        # C: obrigatório com DP (--set max_grad_norm=<C>)
+dp_delta: 1.0e-5
+alpha: 0.5
+n_clients: 10
+clients_per_round: 3       # 30% dos clientes por rodada (sorteio igual ao do E3)
+test_frac: 0.2
+rounds: 500
+B: 16
+epochs: 2
+n_local: 32                # tau = 2 * 32/16 = 4
+lr: 0.1
+seed: 0
+save_rounds: [50, 100, 150, 300, 500]  # rodadas atacadas

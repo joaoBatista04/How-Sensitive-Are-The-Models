@@ -2,6 +2,8 @@
 
 Uso:  .venv/bin/python experiments/train_fl.py configs/fl_lenet_lfw.yaml
       .venv/bin/python experiments/train_fl.py configs/fl_silo.yaml --set dp_sigma=0.01  (E3, DP)
+      .venv/bin/python experiments/train_fl.py configs/fl_silo_vitima.yaml \
+          --set max_grad_norm=1 dp_sigma=0.1 --acc-csv results/fl_acc_vitima_4090.csv   (ablação)
 
 Checkpoints: checkpoints/<dataset>_<arch>[_dp<eps>]/round_XXX.pt (+ fl_config.json)
 Acurácia:    results/fl_accuracy.csv (uma linha por rodada; treinos repetidos substituem as linhas)
@@ -39,9 +41,11 @@ def main():
     if os.path.exists(acc_csv):  # tira as linhas antigas deste mesmo treino
         antigo = pd.read_csv(acc_csv)
         mesmo = (antigo["dataset"] == cfg["dataset"]) & (antigo["arch"] == cfg["arch"])
-        for k in ("dp_epsilon", "dp_sigma"):
+        # dp_scope e max_grad_norm só existem nos treinos da ablação (só a vítima com DP)
+        for k in ("dp_epsilon", "dp_sigma", "dp_scope", "max_grad_norm"):
             col = antigo[k] if k in antigo else pd.Series(float("nan"), index=antigo.index)
-            mesmo &= col.isna() if cfg.get(k) is None else col == cfg[k]
+            v = hist[k].iloc[0] if k in hist else None
+            mesmo &= col.isna() if pd.isna(v) else col == v
         hist = pd.concat([antigo[~mesmo], hist], ignore_index=True)
     os.makedirs(os.path.dirname(acc_csv) or ".", exist_ok=True)
     hist.to_csv(acc_csv, index=False)
