@@ -1,17 +1,7 @@
-# E3, perfil cross-silo: ResNet-18 (GroupNorm), B=32, epochs=5, n_local=128 (tau=20), 10 clientes.
-# Roda só na 4090 (o ataque e a sensibilidade passam dos 8 GB da 5060).
-# Orçamento de ~10 h: IG com 1000 iterações, grade grossa só nas rodadas 10, 30 e 50, iDLG só na
-# rodada 0. Unidades (para o --shard):
-#   0-5    IG sem DP, rodadas 0, 5, 10, 15, 30, 50
-#   6-13   IG, varredura densa de sigma na rodada 0 (não precisa de treino FL)
-#   14-28  IG, grade grossa: 5 sigmas x rodadas 10, 30, 50 (precisa dos treinos FL com DP)
-#   29     iDLG sem DP na rodada 0 (0% por construção com B>1; ~2 h)
-# Unidades sem checkpoint são puladas: rode o mesmo comando de novo depois.
-# NÃO reordene nem edite as grades depois de rodar: acrescente no fim.
 experiment: e3_silo
 attacks: [idlg, ig]
 seeds: [0]
-min_targets: 30            # 1 trial já tem 128 alvos (sempre o mesmo cliente: comparação pareada)
+min_targets: 30
 early_stop:
   min_targets: 10
   e1_csv: results/e1.csv
@@ -19,7 +9,7 @@ sensitivity: true
 
 attack_cfg:
   idlg: {iterations: 300}
-  ig:   {iterations: 1000}   # calibração na rodada 0: 1000 e 3000 deram o mesmo SSIM (~0,03)
+  ig:   {iterations: 1000}
 
 base:
   dataset: lfw
@@ -33,15 +23,14 @@ base:
   test_frac: 0.2
   lr: 0.1
   dp_epsilon: null
-  dp_sigma: null           # ruído do DP-SGD; null = sem DP
+  dp_sigma: null
   max_grad_norm: 1.0
   dp_delta: 1.0e-5
-  fl_rounds: 50            # horizonte da contabilidade do epsilon
+  fl_rounds: 50
 
 grids:
   - {round: [0, 5, 10, 15, 30, 50], attack: [ig]}
   - {dp_sigma: [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 5], attack: [ig]}
   - {dp_sigma: [0.001, 0.003, 0.01, 0.1, 1], round: [10, 30, 50], attack: [ig]}
   - {attack: [idlg]}
-  # --- complemento (unidades 30-39): grade grossa também nas rodadas 5 e 15 ---
   - {dp_sigma: [0.001, 0.003, 0.01, 0.1, 1], round: [5, 15], attack: [ig]}

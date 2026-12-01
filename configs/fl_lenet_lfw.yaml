@@ -1,17 +1,15 @@
-# Treino FL do eixo rodada do E2 (LFW). A partição (n_clients, alpha, test_frac)
-# precisa ser igual à base do e2_relaxamento.yaml: o run_trial confere.
 dataset: lfw
 arch: lenet_sigmoid
 dp_epsilon: null
 alpha: 0.5
 n_clients: 4
 clients_per_round: 4
-test_frac: 0.2             # 20% de cada classe fica de fora para a acurácia de teste
+test_frac: 0.2
 rounds: 30
 B: 16
 epochs: 1
-n_local: null              # null = todos os dados locais do cliente
+n_local: null
 lr: 0.1
 dp: null
 seed: 0
-save_rounds: [5, 10, 15, 20, 30]   # checkpoints já existentes não são sobrescritos
+save_rounds: [5, 10, 15, 20, 30]

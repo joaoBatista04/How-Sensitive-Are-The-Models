@@ -1,4 +1,3 @@
-"""Seeds, expansão das grades de configuração e gravação do CSV."""
 import hashlib
 import itertools
 import json
@@ -18,10 +17,6 @@ def set_seed(seed):
 
 
 def expand(base, grids):
-    """Cada grade vira o produto cartesiano das suas listas, sobreposto à base.
-
-    Configurações repetidas entre grades aparecem uma vez só.
-    """
     configs, vistos = [], set()
     for grade in grids:
         chaves = list(grade)
@@ -35,16 +30,10 @@ def expand(base, grids):
 
 
 def experiment_units(cfg):
-    """Unidades (config x ataque) de um YAML de experimento, na ordem fixa usada pelo --shard.
-
-    Uma grade pode ter a chave `attack` (ex.: attack: [ig]) para rodar só esses ataques;
-    sem ela, roda os de cfg["attacks"]. Unidades repetidas entre grades aparecem uma vez.
-    Grades novas no fim do YAML não mudam os índices das unidades anteriores.
-    """
     unidades, vistos = [], set()
     for c in expand(cfg["base"], cfg["grids"]):
         ataques = [c.pop("attack")] if "attack" in c else cfg["attacks"]
-        proprio = c.pop("attack_cfg", None)  # grade com attack_cfg (calibração das iterações)
+        proprio = c.pop("attack_cfg", None)
         for atk in ataques:
             c2 = {**c, "attack": atk, "experiment": cfg["experiment"],
                   "attack_cfg": proprio if proprio is not None
@@ -57,24 +46,17 @@ def experiment_units(cfg):
 
 
 def unit_seeds(c2, cfg):
-    """Seeds dos trials de uma unidade, em ordem (até juntar cfg["min_targets"] alvos).
-
-    Cada trial reconstrói n_local imagens (E3) ou B imagens (E1/E2, sem n_local)."""
     por_trial = c2.get("n_local") or c2["B"]
     n_rep = max(1, -(-cfg["min_targets"] // (por_trial * len(cfg["seeds"]))))
     return [seed * 1000 + rep for seed in cfg["seeds"] for rep in range(n_rep)]
 
 
 def early_stop_reached(sucessos, cfg):
-    """Parada antecipada: >= early_stop.min_targets alvos, todos sucesso ou todos falha."""
     early = cfg.get("early_stop")
     return bool(early) and len(sucessos) >= early["min_targets"] and len(set(sucessos)) == 1
 
 
 def unit_remaining(c2, cfg, ssims, thr):
-    """Seeds que ainda faltam rodar numa unidade, repassando a parada antecipada sobre o que
-    já está em `ssims`. Lista vazia = unidade concluída. Supõe o pior caso (sem parada) para
-    o que ainda não rodou."""
     sucessos = []
     seeds = unit_seeds(c2, cfg)
     for i, s in enumerate(seeds):
@@ -100,10 +82,6 @@ def done_ids(path):
 
 
 def done_ssims(*paths):
-    """trial_id -> lista de SSIM (uma por imagem) dos trials já gravados nos CSVs.
-
-    CSVs que não são de trials (ex.: results/e2_summary.csv, que cai no glob e2_*.csv) são
-    ignorados."""
     colunas = ["trial_id", "ssim", "image_idx"]
     dfs = []
     for p in paths:
@@ -120,7 +98,6 @@ def done_ssims(*paths):
 
 
 def append_csv(rows, path):
-    """Acrescenta linhas ao CSV. Se surgirem colunas novas, reescreve o arquivo com todas."""
     novo = pd.DataFrame(rows)
     if os.path.exists(path):
         antigo = pd.read_csv(path)

@@ -1,20 +1,3 @@
-"""Lê um YAML de experimento, roda run_trial em cada unidade (config x ataque) e grava o CSV.
-
-Uso:  .venv/bin/python experiments/run.py configs/e2_relaxamento.yaml results/e2_x.csv \
-          [--skip-from results/e2_*.csv] [--shard 0,1,2/8 | --shard @plans/e2_5060_a.txt] \
-          [--dataset lfw] [--images results/img_e2] [--set max_grad_norm=0.5]
-
---shard i,j,k/n roda só as unidades cujo índice módulo n está na lista. Com @arquivo, lê a
-lista de um arquivo (gerado pelo experiments/shard_plan.py). Use sempre o mesmo --shard ao
-retomar.
-
---skip-from: CSVs de execuções anteriores. Os trials que já estão neles (ou no próprio CSV de
-saída) não rodam de novo e contam para a parada antecipada.
-
-Parada antecipada (bloco early_stop no YAML): depois de early_stop.min_targets alvos, se todos
-forem sucesso ou todos falha (limiar do E1 por dataset), a unidade para; senão vai até o
-min_targets do topo do YAML.
-"""
 import argparse
 import os
 import sys
@@ -22,9 +5,9 @@ import sys
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from gia.metrics import success_threshold  # noqa: E402
-from gia.trial import GPU, checkpoint_path, checkpoint_ready, run_trial  # noqa: E402
-from gia.utils import (append_csv, done_ssims, early_stop_reached, experiment_units,  # noqa: E402
+from gia.metrics import success_threshold
+from gia.trial import GPU, checkpoint_path, checkpoint_ready, run_trial
+from gia.utils import (append_csv, done_ssims, early_stop_reached, experiment_units,
                        trial_id, unit_seeds)
 
 
@@ -37,8 +20,7 @@ def parse_shard(texto):
 
 
 def run_unit(c2, cfg, ssims, thr, args, sens):
-    """Roda os trials de uma unidade, parando cedo se o resultado já for claro."""
-    sucessos = []  # um booleano por imagem-alvo desta unidade
+    sucessos = []
     for s in unit_seeds(c2, cfg):
         tid = trial_id(c2, s)
         if tid in ssims:
@@ -75,8 +57,8 @@ def main():
     cfg = yaml.safe_load(open(args.config))
     for item in args.set:
         k, v = item.split("=", 1)
-        cfg["base"][k] = yaml.safe_load(v)  # 0.5 -> float, null -> None
-    sens = bool(cfg.get("sensitivity", False))  # E2 em diante: sens_*, usens_* e gpu
+        cfg["base"][k] = yaml.safe_load(v)
+    sens = bool(cfg.get("sensitivity", False))
     thr = success_threshold(cfg["early_stop"]["e1_csv"]) if cfg.get("early_stop") else None
     ssims = done_ssims(args.out, *args.skip_from)
     unidades = experiment_units(cfg)
@@ -88,11 +70,11 @@ def main():
 
     pulou = 0
     for i, c2 in enumerate(unidades):
-        if i % shard_n not in meus:  # unidade de outro processo
+        if i % shard_n not in meus:
             continue
         if args.dataset and c2["dataset"] != args.dataset:
             continue
-        if not checkpoint_ready(c2):  # treino FL ainda não feito: rode o mesmo comando depois
+        if not checkpoint_ready(c2):
             print(f"pulando unidade {i} (sem checkpoint: {checkpoint_path(c2)})", flush=True)
             pulou += 1
             continue

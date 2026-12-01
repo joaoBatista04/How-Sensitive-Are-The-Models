@@ -1,13 +1,3 @@
-"""Validações antes do E2. Usa dados aleatórios (não carrega dataset) e modelos pequenos.
-
-Uso:  .venv/bin/python experiments/check.py
-
-1. local_train == functional_local_update (mesmo Δw, sem DP e sem embaralhar).
-2. Multi-step do breaching: simulando os tau passos com os dados verdadeiros, ele reproduz Δw.
-   Confere que a ordem dos minibatches e os rótulos por passo batem com local_train.
-3. Hutchinson x norma de Frobenius exata (exata = soma de ||J e_i||^2 sobre a base de pixels).
-4. Regra do iDLG em Δw com tau > 1 (B=1): fração de rótulos certos.
-"""
 import os
 import sys
 
@@ -15,13 +5,13 @@ import torch
 from omegaconf import OmegaConf
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from gia.attacks import idlg_labels  # noqa: E402
-from gia.fl import functional_local_update, local_train  # noqa: E402
-from gia.models import build_model  # noqa: E402
-from gia.sensitivity import layer_sensitivity  # noqa: E402
+from gia.attacks import idlg_labels
+from gia.fl import functional_local_update, local_train
+from gia.models import build_model
+from gia.sensitivity import layer_sensitivity
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-C = 62  # classes, como no LFW
+C = 62
 
 
 def dados(n, seed=0):
@@ -41,8 +31,6 @@ def diff_rel(a, b):
 
 
 def check_functional():
-    # Em float64 na CPU: testa a lógica sem o arredondamento do float32, que a profundidade
-    # da ResNet-18 amplifica a cada passo (ver --resnet).
     print("\n[1] local_train x functional_local_update (n=8, B=4, epochs=3 -> tau=6, CPU fp64)")
     cpu = torch.device("cpu")
     x, y = dados(8)
@@ -81,7 +69,6 @@ def check_breaching_multistep():
 
 
 def exact_frobenius(f, x):
-    """Norma exata por camada: soma de ||J e_i||^2 sobre os pixels (um jvp por pixel)."""
     acc = None
     base = torch.zeros_like(x).flatten()
     for i in range(base.numel()):
@@ -101,7 +88,7 @@ def check_hutchinson():
         p = {k: v.detach() for k, v in m.named_parameters()}
 
         def f(xx):
-            loss = lambda q: torch.nn.functional.cross_entropy(  # noqa: E731
+            loss = lambda q: torch.nn.functional.cross_entropy(
                 torch.func.functional_call(m, q, (xx,)), y)
             return torch.func.grad(loss)(p)
         exata = exact_frobenius(f, x)
@@ -126,20 +113,13 @@ def check_idlg():
 
 
 def check_resnet():
-    """Separa as causas da diferença na ResNet-18: divergência, TF32 ou bug.
-
-    - Se o erro some em float64 na CPU, a versão funcional está certa (não é bug).
-    - Se some na GPU sem TF32, a causa é a precisão TF32 das convoluções.
-    - ||Δw||/||w|| grande (>~1) indica que o treino explodiu e amplificou o arredondamento.
-    """
     print("\n[5] diagnóstico da ResNet-18 (n=8, B=4)")
-    casos = [  # (descrição, device, dtype, epochs, tf32)
+    casos = [
         ("GPU fp32, TF32 padrão, tau=2", DEVICE, torch.float32, 1, None),
         ("GPU fp32, TF32 padrão, tau=6", DEVICE, torch.float32, 3, None),
         ("GPU fp32, sem TF32,    tau=6", DEVICE, torch.float32, 3, False),
         ("CPU fp64,              tau=6", torch.device("cpu"), torch.float64, 3, False),
     ]
-    # O gia desliga o TF32 ao ser importado; "padrão" aqui é o padrão do PyTorch (ligado no cuDNN).
     tf32_orig = (torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32)
     torch.backends.cudnn.allow_tf32 = True
     x0, y0 = dados(8)
@@ -155,26 +135,24 @@ def check_resnet():
         w = {k: v.detach() for k, v in m.named_parameters()}
         escala = (sum(a[k].pow(2).sum() for k in a).sqrt() / sum(w[k].pow(2).sum() for k in w).sqrt()).item()
         print(f"  {desc}  erro relativo = {diff_rel(a, b):.2e}   ||Δw||/||w|| = {escala:.3f}")
-        torch.backends.cudnn.allow_tf32 = True  # volta ao padrão do PyTorch para o próximo caso
+        torch.backends.cudnn.allow_tf32 = True
     torch.backends.cudnn.allow_tf32, torch.backends.cuda.matmul.allow_tf32 = tf32_orig
 
 
 def check_dp():
-    """DP-SGD (E3) em fp64 na CPU, com modelos pequenos."""
     from gia.fl import _clipped_grad
     from gia.sensitivity import update_sensitivity
     print("\n[6] DP-SGD (n=8, B=4, epochs=2 -> tau=4, CPU fp64)")
     cpu = torch.device("cpu")
     x, y = dados(8)
     x, y = x.to(cpu, torch.float64), y.to(cpu)
-    sem_ruido = lambda c: dict(max_grad_norm=c, noise_multiplier=0.0)  # noqa: E731
+    sem_ruido = lambda c: dict(max_grad_norm=c, noise_multiplier=0.0)
     for arch in ["cnn", "resnet18"]:
         m = modelo(arch).to(cpu, torch.float64)
         base = local_train(build_copy(m), x, y, 4, 2, 0.1)
         d1 = diff_rel(base, local_train(build_copy(m), x, y, 4, 2, 0.1, sem_ruido(1e9)))
         a = local_train(build_copy(m), x, y, 4, 2, 0.1, sem_ruido(0.5))
         d2 = diff_rel(a, functional_local_update(m, x, y, 4, 2, 0.1, clip=0.5))
-        # clipping por amostra feito à mão, um gradiente de cada vez
         p = {k: v.detach() for k, v in m.named_parameters()}
         soma = None
         for i in range(4):
@@ -202,10 +180,6 @@ def check_dp():
 
 
 def check_resnet_tau20():
-    """Perfil silo do E3: ResNet-18, n=128, B=32, epochs=5 (tau=20), GPU, sem TF32.
-
-    Compara o fp32 com uma referência em fp64 (mesma GPU) e com o multi-step do breaching,
-    que é o que o ataque usa. Mede também tempo e memória de 1 probe da sensibilidade de Δw."""
     import time
     from breaching.attacks.auxiliaries.objectives import Euclidean
     from gia.sensitivity import update_sensitivity
@@ -245,7 +219,6 @@ def check_resnet_tau20():
 
 
 def dp_table():
-    """Grade de sigma da varredura do E3: epsilon (50 rodadas e 1 rodada) e ruído/sinal."""
     import time
     from gia.fl import dp_params
     perfis = {"silo   (resnet18, n=128, B=32, ep=5)": ("resnet18", dict(n_local=128, B=32, epochs=5)),
@@ -268,14 +241,14 @@ def dp_table():
 
 if __name__ == "__main__":
     print(f"device: {DEVICE}")
-    if "--resnet" in sys.argv:  # só o diagnóstico da ResNet-18
+    if "--resnet" in sys.argv:
         check_resnet()
         sys.exit()
-    if "--dp" in sys.argv:  # E3: DP-SGD e tabela epsilon -> sigma (CPU, leve)
+    if "--dp" in sys.argv:
         check_dp()
         dp_table()
         sys.exit()
-    if "--tau20" in sys.argv:  # E3: ResNet-18 do perfil silo (GPU, pesado)
+    if "--tau20" in sys.argv:
         check_resnet_tau20()
         sys.exit()
     check_functional()

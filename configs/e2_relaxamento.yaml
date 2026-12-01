@@ -1,48 +1,37 @@
-# E2: relaxamento das premissas, um fator por vez e em pares (mapas B x tau e B x rodada).
-# O ponto base (B=1, tau=1, rodada 0) da LeNet nos dois datasets e a ResNet-18 no CIFAR-100
-# não rodam aqui: vêm do e1.csv (mesma config de ataque). Ver experiments/analyze.py.
 experiment: e2
-attacks: [idlg, ig]        # DLG fica só no E1 (dominado pelo iDLG)
+attacks: [idlg, ig]
 seeds: [0]
-min_targets: 30            # imagens-alvo por config quando o resultado é misto
-early_stop:                # resultado óbvio: para com menos alvos
-  min_targets: 10          # 10/10 sucessos ou 0/10 -> para (B=16: o 1º trial já tem 16)
-  e1_csv: results/e1.csv   # limiar de sucesso por dataset vem daqui
-sensitivity: true          # grava sens_*, usens_* e gpu em todo trial
+min_targets: 30
+early_stop:
+  min_targets: 10
+  e1_csv: results/e1.csv
+sensitivity: true
 
 attack_cfg:
   idlg: {iterations: 300}
-  ig:   {iterations: 10000}  # igual ao E1, para comparar os dois experimentos
+  ig:   {iterations: 10000}
 
 base:
   dataset: lfw
-  arch: lenet_sigmoid      # referência idealizada
+  arch: lenet_sigmoid
   round: 0
   B: 1
-  epochs: 1                # n = B, então tau = epochs
+  epochs: 1
   alpha: 0.5
-  n_clients: 4             # mesma partição do treino FL (no E1 era 20; irrelevante com n=1)
-  test_frac: 0.2           # idem
+  n_clients: 4
+  test_frac: 0.2
   lr: 0.1
   dp_epsilon: null
 
-# Mapas completos: B em {1, 4, 8, 16, 32} x tau em {1, 2, 5, 10, 15, 20} e
-# B x rodada em {0, 5, 10, 15, 20, 30}. NÃO reordene nem edite as grades da 1ª rodada:
-# os índices das unidades (--shard) e os trials já feitos dependem delas.
-# A chave `attack` restringe a grade a esses ataques. O iDLG não roda nas células novas com
-# B>1: a regra de rótulo dele infere um rótulo só e o repete, então ali o resultado é 0% por
-# construção (confirmado em todas as células B>1 da 1ª rodada).
 grids:
-  # --- 1ª rodada do E2 (62 unidades, já rodadas) ---
-  - {dataset: [lfw, cifar100], B: [4, 16], epochs: [1, 2, 5, 10]}  # mapa B x tau
-  - {dataset: [lfw, cifar100], B: [4, 16], round: [10, 30]}        # mapa B x rodada
-  - {dataset: [lfw, cifar100], round: [10, 30]}                    # linha B=1 do mapa B x rodada
+  - {dataset: [lfw, cifar100], B: [4, 16], epochs: [1, 2, 5, 10]}
+  - {dataset: [lfw, cifar100], B: [4, 16], round: [10, 30]}
+  - {dataset: [lfw, cifar100], round: [10, 30]}
   - {dataset: [lfw, cifar100], arch: [cnn]}
   - {dataset: [lfw], arch: [resnet18]}
-  # --- expansão: completa os mapas ---
-  - {dataset: [lfw, cifar100], epochs: [2, 5, 10, 15, 20]}                          # linha B=1 de B x tau
-  - {dataset: [lfw, cifar100], round: [5, 15, 20]}                                  # linha B=1 de B x rodada
-  - {dataset: [lfw, cifar100], B: [8, 32], attack: [idlg]}                          # curva de B (tau=1, rodada 0)
+  - {dataset: [lfw, cifar100], epochs: [2, 5, 10, 15, 20]}
+  - {dataset: [lfw, cifar100], round: [5, 15, 20]}
+  - {dataset: [lfw, cifar100], B: [8, 32], attack: [idlg]}
   - {dataset: [lfw, cifar100], B: [4, 16], epochs: [15, 20], attack: [ig]}
   - {dataset: [lfw, cifar100], B: [8, 32], epochs: [1, 2, 5, 10, 15, 20], attack: [ig]}
   - {dataset: [lfw, cifar100], B: [4, 16], round: [5, 15, 20], attack: [ig]}

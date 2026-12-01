@@ -1,15 +1,3 @@
-"""Calcula a sensibilidade dos trials do E1 que o E2 reaproveita, sem rodar ataque nenhum.
-
-A sensibilidade só depende do modelo do servidor e dos dados do cliente, que são
-determinísticos pela config e pela seed; então dá para reconstruí-los a partir do CSV.
-
-Uso:  .venv/bin/python experiments/add_sensitivity.py results/e1.csv results/e1_sens.csv
-
-Grava trial_id + sens_* + usens_* num CSV à parte (o e1.csv não é tocado) e pula o que
-já estiver lá. Ressalva: no E1, o primeiro trial de cada processo teve a inicialização do
-modelo alterada pelo carregamento do LPIPS (corrigido no trial.py); nesses poucos trials,
-a sensibilidade daqui é de uma inicialização ligeiramente diferente da atacada.
-"""
 import argparse
 import os
 import sys
@@ -17,10 +5,10 @@ import sys
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from gia.trial import build_trial, sensitivity_columns  # noqa: E402
-from gia.utils import append_csv, done_ids  # noqa: E402
+from gia.trial import build_trial, sensitivity_columns
+from gia.utils import append_csv, done_ids
 
-ATAQUES = ["idlg", "ig"]  # os do E2
+ATAQUES = ["idlg", "ig"]
 CHAVES = ["dataset", "arch", "round", "B", "epochs", "alpha", "n_clients", "lr", "dp_epsilon"]
 
 
@@ -33,7 +21,7 @@ def main():
     df = pd.read_csv(args.e1_csv)
     df = df[df["attack"].isin(ATAQUES)].drop_duplicates("trial_id")
     feitos = done_ids(args.out)
-    df = df[~df["trial_id"].isin(feitos)].sort_values("dataset")  # um dataset por vez na RAM
+    df = df[~df["trial_id"].isin(feitos)].sort_values("dataset")
     print(f"{len(df)} trials para calcular")
     for _, row in df.iterrows():
         cfg = {k: (None if pd.isna(row[k]) else row[k]) for k in CHAVES}

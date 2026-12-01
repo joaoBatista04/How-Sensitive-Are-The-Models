@@ -1,27 +1,19 @@
-# "Só a vítima se defende", perfil cross-silo (LFW, ResNet-18 com GroupNorm).
-# Igual ao fl_silo.yaml, mas com dp_scope: victim: só o cliente que o ataque escolhe (seed 0)
-# aplica o DP-SGD; os outros 9 treinam sem DP.
-# C (max_grad_norm) fica perto da norma mediana dos gradientes por amostra, medida num treino
-# curto de teste, e é passado na linha de comando. Um treino por nível de ruído:
-#   --set max_grad_norm=<C> dp_sigma=<sigma>      (sigma=0: só clipping)
-# Sem dp_sigma: linha de base sem DP (checkpoints/lfw_resnet18_vitima_semdp/).
-# A partição e a vítima precisam ser iguais às do e3v_silo.yaml.
 dataset: lfw
 arch: resnet18
 dp_scope: victim
-victim_seed: 0             # = seed do ataque (pick_client_data); define quem é a vítima
+victim_seed: 0
 dp_epsilon: null
 dp_sigma: null
-max_grad_norm: null        # C: obrigatório com DP (--set max_grad_norm=<C>)
+max_grad_norm: null
 dp_delta: 1.0e-5
 alpha: 0.5
 n_clients: 10
-clients_per_round: 10      # todos os clientes em toda rodada
+clients_per_round: 10
 test_frac: 0.2
 rounds: 50
 B: 32
 epochs: 5
-n_local: 128               # tau = 5 * 128/32 = 20
+n_local: 128
 lr: 0.1
 seed: 0
-save_rounds: [10, 30, 50]  # rodadas atacadas
+save_rounds: [10, 30, 50]

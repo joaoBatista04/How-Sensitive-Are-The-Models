@@ -1,31 +1,3 @@
-"""Análise do E4: a sensibilidade prevê o sucesso do ataque? Uma figura por modelo.
-
-Uso:  .venv/bin/python experiments/analyze_e4.py
-
-Não roda nada novo: lê os CSVs do E2 (via analyze.load, com os pontos reaproveitados do E1) e
-do E3 (results/e3v_silo_*.csv e e3v_device_*.csv: só a vítima usa DP), que já trazem a
-sensibilidade de cada trial, por camada:
-  sens_<camada>   sensibilidade do gradiente da perda
-  usens_<camada>  sensibilidade da atualização Δw inteira (τ passos; com DP, o clipping sem ruído)
-
-Figuras (IG), uma coluna por variável de controle, o resto fixo:
-  e4_lenet     E2, LFW e CIFAR-100: B, τ, rodada
-  e4_cnn       E2 (B=1, τ=1) -> E3 device; σ (na rodada de maior vazamento sem DP); rodada (sem DP)
-  e4_resnet18  E2 (B=1, τ=1) -> E3 silo;   idem
-No E3, "sem DP" é sigma = -1 e "só clipping" é sigma = 0.
-  e4_camadas   sensibilidade normalizada (norma / √nº de parâmetros) por camada, por modelo
-Em cima, o SSIM médio do IG. Embaixo, a sensibilidade por camada (na ResNet, por bloco:
-raiz da soma dos quadrados das camadas, como na norma total) dividida pela do primeiro valor
-da coluna. Uma linha toda em 1,0 = a métrica não enxerga aquela variável.
-
-Pontos do E1 (LeNet, B=1, τ=1, rodada 0) têm outra partição (n_clients=20), logo outros alvos:
-aparecem hachurados e não servem de base da razão. Com B fixo, as configs do E2 de uma coluna
-usam só os alvos comuns a todas (pareado).
-
-Grava results/e4_correlacoes.csv: Spearman ρ (sensibilidade x SSIM médio) por modelo, por
-camada/bloco e métrica: "todas" = todas as configs IG do modelo num experimento/estrato
-(n grande) e cada coluna das figuras (n pequeno, só para referência).
-"""
 import functools
 import glob
 import os
@@ -41,17 +13,15 @@ import analyze as a2
 from analyze import FIGS, INK, MUTED, RES, SURFACE, estilo, plt
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from gia.models import build_model  # noqa: E402
+from gia.models import build_model
 
 METRICAS = {"sens": "grad", "usens": "Δw"}
 COR = "#257de0"
-DIVERGENTE = LinearSegmentedColormap.from_list(  # laranja = caiu, cinza = igual, azul = subiu
+DIVERGENTE = LinearSegmentedColormap.from_list(
     "div", ["#c4501a", "#f4a37a", "#ececec", "#84b9f3", "#1b64be"])
 GRUPO = ["experimento", "estrato", "arch", "attack", "config"]
 DESCR = ["B", "tau", "round", "sigma", "seed", "source"]
 
-
-# ---------- dados ----------
 
 def e2():
     d, _ = a2.load()
@@ -61,11 +31,10 @@ def e2():
 
 
 E3 = {"e3v_silo": "Silo (ResNet-18)", "e3v_device": "Device (CNN)"}
-SEM_DP = -1.0  # sigma da linha de base sem DP (sigma = 0 é só clipping)
+SEM_DP = -1.0
 
 
 def e3():
-    """E3 "só a vítima se defende" (e3v): IG nas rodadas-chave, sem DP e com sigma."""
     arqs = glob.glob(f"{RES}/e3v_silo_*.csv") + glob.glob(f"{RES}/e3v_device_*.csv")
     if not arqs:
         raise SystemExit(f"nenhum {RES}/e3v_*.csv: rode o E3 primeiro")
@@ -82,7 +51,6 @@ def rot_sigma(s):
 
 
 def rodada_pior(t, base):
-    """Rodada do E3 em que o IG sem DP mais vazou (maior SSIM médio): onde se varia sigma."""
     g = filtra(t, {**base, "sigma": SEM_DP})
     return g.groupby("round")["ssim"].mean().idxmax()
 
@@ -107,17 +75,10 @@ def _chave(nome):
 
 @functools.lru_cache(maxsize=None)
 def tamanhos(arch, num_classes):
-    """Número de parâmetros de cada tensor do modelo (a camada linear depende das classes)."""
     return {k: v.numel() for k, v in build_model(arch, num_classes).named_parameters()}
 
 
 def grupos(t):
-    """Acrescenta '<métrica>|<grupo>' em t; devolve {arch: [grupos em ordem de profundidade]}.
-    Grupo = camada de peso (LeNet, CNN) ou bloco (ResNet); mais o 'total'.
-
-    Também acrescenta '<métrica>|<grupo>|norm': a norma dividida pela raiz do número de
-    parâmetros do grupo (como o psi_l de Mo et al., 2021), para comparar camadas entre si.
-    Dentro de um mesmo grupo é só uma constante, então não muda razões nem correlações."""
     ordem = {}
     for arch in t["arch"].unique():
         sel = t["arch"] == arch
@@ -151,8 +112,6 @@ def grupos(t):
 
 
 def camadas(t, ordem):
-    """Sensibilidade normalizada média por camada/bloco (todas as configs IG, sem o ponto do
-    E1), por modelo, experimento/estrato e métrica. Comparável entre camadas do mesmo modelo."""
     linhas = []
     f = t[t["source"] != "e1"]
     for (arch, exp, est), g in f.groupby(["arch", "experimento", "estrato"]):
@@ -172,9 +131,6 @@ COR_MET = {"grad": "#9aa0a6", "Δw": COR}
 
 
 def fig_resumo(t, ordem):
-    """Figura única do E4. Em cima: SSIM médio do IG x sensibilidade total normalizada, um ponto
-    por configuração (E2 e E3, sem o ponto do E1), com o Spearman de cada versão. Embaixo:
-    sensibilidade normalizada por camada/bloco, média sobre as mesmas configurações."""
     fig, axs = plt.subplots(2, len(MODELOS), figsize=(13, 7), layout="constrained")
     linhas = []
     for j, (arch, nome) in enumerate(MODELOS):
@@ -239,9 +195,6 @@ COR_IDEAL, COR_REAL = "#3d4f8f", "#c3cae6"
 
 
 def configs_camadas(t):
-    """Configurações fixas do painel de camadas, por modelo: (rótulo, linhas de t).
-    Idealizada = LFW, B=1, τ=1, rodada 0 (igual nos três modelos; na LeNet vem do E1).
-    Realista = E3 sem DP, na rodada em que o IG mais vazou."""
     ideal = (t["estrato"] == "LFW") & (t["B"] == 1) & (t["tau"] == 1) & (t["round"] == 0)
     out = {"lenet_sigmoid": [], "cnn": [], "resnet18": []}
     for arch in out:
@@ -259,9 +212,6 @@ def notacao(v):
 
 
 def fig_camadas_artigo(t, ordem):
-    """Sensibilidade normalizada de Δw (norma / √nº de parâmetros) por camada, em valores
-    absolutos e no mesmo eixo log nos três modelos, para configurações fixas: a idealizada
-    (igual para todos) e, na CNN e na ResNet-18, a realista do E3 sem DP."""
     nomes = {"lenet_sigmoid": "LeNet", "cnn": "CNN", "resnet18": "ResNet-18"}
     cfgs = configs_camadas(t)
     alturas = [len(ordem[a]) - 1 for a in nomes]
@@ -282,7 +232,7 @@ def fig_camadas_artigo(t, ordem):
                 ax.text(v * 1.25, yi, notacao(v), va="center", ha="left", fontsize=15,
                         color=INK)
         ax.set_yticks(range(len(cams)), cams)
-        ax.invert_yaxis()  # entrada em cima, saída embaixo
+        ax.invert_yaxis()
         ax.set_xscale("log")
         ax.set_xlim(1e-4, 20)
         ax.set_xticks([1e-4, 1e-3, 1e-2, 1e-1, 1])
@@ -313,9 +263,6 @@ def _fmt_s(v):
 
 
 def fig_mapas_sens(t):
-    """Mapas B × τ (r = 1) e B × r (τ = 1) da sensibilidade total normalizada de Δw (em 10^-3)
-    da LeNet no E2, no mesmo arranjo dos mapas de SSIM. Cada célula é uma configuração (média
-    dos alvos daquela configuração). Cor em escala log, uma escala por coluna."""
     from matplotlib.colors import LogNorm
     f = t[(t["arch"] == "lenet_sigmoid") & (t["experimento"] == "E2")]
     c = f.groupby(["estrato", "B", "tau", "round"])["usens|total|norm"].mean() * 1e3
@@ -364,10 +311,6 @@ CAMADAS_LENET = [("conv1", "#c9485b", "o"), ("conv2", "#ee8438", "s"),
 
 
 def fig_camadas_regime(t):
-    """LeNet, E2, regime de um passo local (τ = 1, r ≥ 5): SSIM médio do IG x sensibilidade
-    normalizada de Δw de cada camada. Um ponto por configuração (B x r) e camada; mesmo eixo
-    nos dois datasets. Mostra que todas as camadas ordenam as configurações como o SSIM, mas
-    em patamares diferentes (a primeira convolução é sempre a mais sensível)."""
     f = t[(t["arch"] == "lenet_sigmoid") & (t["experimento"] == "E2") & (t["tau"] == 1)
           & (t["round"] > 0)]
     cols = [f"usens|{c}|norm" for c, _, _ in CAMADAS_LENET]
@@ -392,13 +335,11 @@ def fig_camadas_regime(t):
     return fig
 
 
-BARRAS_RODADA = ["#f2c14e", "#ee8438", "#c9485b", "#8e4f9f", "#4a5a9c"]  # como no e3v_ataque
+BARRAS_RODADA = ["#f2c14e", "#ee8438", "#c9485b", "#8e4f9f", "#4a5a9c"]
 TEXTURAS_RODADA = ["", "////", "\\\\\\\\", "xxxx", "...."]
 
 
 def fig_perfis_e3(t, ordem):
-    """Perfis realistas do E3, sem DP: sensibilidade normalizada de Δw por camada, uma barra
-    por rodada atacada (mesmas cores e texturas da figura e3v_ataque). Sem agregação."""
     paineis = [("cnn", E3["e3v_device"], "CNN · device"),
                ("resnet18", E3["e3v_silo"], "ResNet-18 · silo")]
     from matplotlib.ticker import FuncFormatter, MaxNLocator
@@ -415,7 +356,7 @@ def fig_perfis_e3(t, ordem):
             ax.bar(pos, linha.to_numpy(), width=larg, color=BARRAS_RODADA[k],
                    hatch=TEXTURAS_RODADA[k], edgecolor=INK, linewidth=0.8, zorder=3,
                    label=f"r = {r}")
-        ax.set_ylim(0, 1.25 * c.to_numpy().max())  # escala linear; folga para a legenda
+        ax.set_ylim(0, 1.25 * c.to_numpy().max())
         ax.yaxis.set_major_locator(MaxNLocator(6))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.3f}".rstrip("0")
                                                    .rstrip(".") if v else "0"))
@@ -441,8 +382,6 @@ def _rho_txt(x, y):
 
 
 def _resumo_cfg(f, cams, chaves):
-    """Uma linha por configuração: SSIM médio do IG, mediana (entre trials) da sensibilidade
-    normalizada total e de cada camada, e a camada mais sensível (pela mediana)."""
     cols = [f"usens|{g}|norm" for g in cams]
     c = f.groupby(chaves).agg(ssim=("ssim", "mean"), S=("usens|total|norm", "median"),
                               **{g: (col, "median") for g, col in zip(cams, cols)})
@@ -451,9 +390,6 @@ def _resumo_cfg(f, cams, chaves):
 
 
 def tabela_completa(t, ordem):
-    """Tabelas LaTeX com todas as configurações do E2 (LeNet, LFW e CIFAR-100 lado a lado) e
-    do E3 (CNN e ResNet-18): SSIM, sensibilidade total e camada mais sensível; ρ de Spearman
-    (sensibilidade x SSIM) ao fim de cada bloco. Grava results/e4_tabela_e2.tex e _e3.tex."""
     cams = [g for g in ordem["lenet_sigmoid"] if g != "total"]
     f = t[(t["arch"] == "lenet_sigmoid") & (t["experimento"] == "E2")]
     por_ds = {ds: _resumo_cfg(f[f["estrato"] == ds], cams, ["B", "tau", "round"])
@@ -529,10 +465,6 @@ MARCA_B = {1: "o", 4: "s", 8: "^", 16: "D", 32: "v"}
 
 
 def fig_regimes(t, ordem):
-    """Todas as configurações do IG no E2 (LeNet): SSIM médio x sensibilidade normalizada
-    total (mediana entre repetições), eixos lineares. Colunas: um passo local (τ = 1; linhas
-    ligam as rodadas r = 5..30 de cada B; r = 1 em marcador vazado) e múltiplos passos
-    (τ > 1, r = 1; linhas ligam τ = 2..20 de cada B). Linhas: LFW e CIFAR-100."""
     from matplotlib.lines import Line2D
     from matplotlib.ticker import FuncFormatter
     cams = [g for g in ordem["lenet_sigmoid"] if g != "total"]
@@ -598,14 +530,13 @@ def filtra(t, f):
 
 
 def eixo(t, base, var, fmt="{:g}"):
-    """Categorias de uma variável de controle: um valor por config existente."""
     valores = sorted(filtra(t, base)[var].dropna().unique())
     return [(fmt(v) if callable(fmt) else fmt.format(v), {**base, var: v}) for v in valores]
 
 
 def coluna(t, cats, parear):
     partes = [(rot, filtra(t, f)) for rot, f in cats]
-    if parear:  # só os alvos comuns às configs do E2/E3 (o ponto do E1 tem outros alvos)
+    if parear:
         seeds = [set(p["seed"]) for _, p in partes if len(p) and not (p["source"] == "e1").any()]
         comuns = set.intersection(*seeds) if seeds else set()
         partes = [(r, p if (p["source"] == "e1").any() else p[p["seed"].isin(comuns)])
@@ -619,13 +550,11 @@ def coluna(t, cats, parear):
     return pd.DataFrame(linhas)
 
 
-# ---------- correlações ----------
-
 def rho(x, y):
     ok = pd.concat([pd.Series(x).reset_index(drop=True), pd.Series(y).reset_index(drop=True)],
                    axis=1).dropna()
     if len(ok) < 3 or ok.iloc[:, 0].nunique() < 2 or ok.iloc[:, 1].nunique() < 2:
-        return np.nan, len(ok)  # constante na fatia: a métrica não enxerga a variável
+        return np.nan, len(ok)
     return spearmanr(ok.iloc[:, 0], ok.iloc[:, 1])[0], len(ok)
 
 
@@ -640,7 +569,6 @@ def corr_linhas(df, modelo, onde, var, linhas_):
 
 
 def corr_todas(t, arch, linhas_):
-    """Todas as configs IG do modelo, por experimento/estrato (sem o ponto do E1)."""
     out = []
     f = t[(t["arch"] == arch) & (t["source"] != "e1")]
     for (exp, est), g in f.groupby(["experimento", "estrato"]):
@@ -649,8 +577,6 @@ def corr_todas(t, arch, linhas_):
         out += corr_linhas(c, arch, f"{exp} · {est}", "todas", linhas_)
     return out
 
-
-# ---------- figura ----------
 
 def fmt_razao(r):
     if np.isnan(r):
@@ -670,7 +596,7 @@ def heat(ax, col, linhas_):
         if e1:
             ax.add_patch(Rectangle((j - 0.5, -0.5), 1, len(linhas_), fill=False, hatch="///",
                                    edgecolor=MUTED, linewidth=0, alpha=0.6))
-    ax.axhline(len(linhas_) / 2 - 0.5, color=SURFACE, linewidth=3)  # separa grad de Δw
+    ax.axhline(len(linhas_) / 2 - 0.5, color=SURFACE, linewidth=3)
     ax.set_xticks(range(len(col)), col["rotulo"], fontsize=8)
     ax.set_yticks(range(len(linhas_)), [f"{METRICAS[m]} · {g}" for m, g in linhas_], fontsize=8)
     ax.tick_params(length=0)
@@ -735,8 +661,8 @@ def specs(t):
     def realista(arch, perfil, rotulo):
         e3b = dict(experimento="E3", estrato=E3[perfil])
         ideal = dict(experimento="E2", estrato="LFW", arch=arch, B=1, tau=1, round=0)
-        r1 = min(filtra(t, e3b)["round"])   # primeira rodada atacada no E3
-        rp = rodada_pior(t, e3b)            # rodada de maior vazamento sem DP
+        r1 = min(filtra(t, e3b)["round"])
+        rp = rodada_pior(t, e3b)
         return ("", [(f"idealizado → realista (sem DP)",
                       [("E2\nB=1, τ=1, r=0", ideal),
                        (f"{rotulo}\nr={r1}", {**e3b, "round": r1, "sigma": SEM_DP})],
@@ -754,7 +680,7 @@ def specs(t):
 
 def main():
     t = por_trial(pd.concat([e2(), e3()], ignore_index=True))
-    t["n_classes"] = np.where(t["estrato"] == "CIFAR-100", 100, 62)  # o resto é LFW
+    t["n_classes"] = np.where(t["estrato"] == "CIFAR-100", 100, 62)
     ordem = grupos(t)
     os.makedirs(FIGS, exist_ok=True)
     corr = []

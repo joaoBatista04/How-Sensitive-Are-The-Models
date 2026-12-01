@@ -1,4 +1,3 @@
-"""run_trial(cfg, seed): executa um ataque numa configuração e devolve as linhas do CSV."""
 import copy
 import json
 import math
@@ -18,7 +17,6 @@ from gia.utils import set_seed, trial_id
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 GPU = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
-# Chaves que definem a partição dos clientes: precisam ser iguais no FL e no ataque.
 CHAVES_PARTICAO = ("n_clients", "alpha", "test_frac")
 
 
@@ -31,7 +29,6 @@ def make_meta(cfg, X, y, xb, yb, seed):
 
 
 def fl_config(cfg):
-    """fl_config.json do treino FL correspondente, conferindo que a partição bate."""
     pasta = ckpt_dir(cfg)
     with open(os.path.join(pasta, "fl_config.json")) as f:
         fl = json.load(f)
@@ -46,23 +43,15 @@ def checkpoint_path(cfg):
 
 
 def checkpoint_ready(cfg):
-    """A rodada 0 não usa checkpoint; as outras precisam do treino FL já feito."""
     return cfg["round"] == 0 or os.path.exists(checkpoint_path(cfg))
 
 
 def load_round(model, cfg):
-    """Carrega o modelo global da rodada cfg["round"] do treino FL correspondente."""
-    fl_config(cfg)  # confere a partição
+    fl_config(cfg)
     model.load_state_dict(torch.load(checkpoint_path(cfg), map_location=DEVICE))
 
 
 def load_dp(cfg):
-    """Clipping e ruído da atualização atacada (None sem DP).
-
-    O sigma (dp_sigma, ou dp_epsilon convertido) e os epsilons são calculados a partir da
-    própria config do ataque (fl_rounds, n_local, B, epochs), então a rodada 0 não precisa de
-    treino FL (varredura densa). Nas outras rodadas, confere que bate com o ruído usado no
-    treino que gerou o checkpoint."""
     dp = dp_params({**cfg, "rounds": cfg.get("fl_rounds")})
     if dp is not None and cfg["round"] != 0:
         treino = fl_config(cfg)[1]["dp"]
@@ -73,13 +62,8 @@ def load_dp(cfg):
 
 
 def build_trial(cfg, seed):
-    """Modelo do servidor e dados do cliente atacado, determinísticos pela seed."""
-    # Carrega o LPIPS antes do dataset: o carregamento tem um pico de RAM (~500 MB)
-    # que, somado ao dataset, estoura máquinas com pouca memória.
     _lpips_net(str(DEVICE))
     X, y = load_dataset(cfg["dataset"])
-    # A seed é fixada só agora: o LPIPS consome o gerador aleatório na primeira vez que é
-    # carregado, e isso mudaria a inicialização do modelo só no primeiro trial do processo.
     set_seed(seed)
     model = build_model(cfg["arch"], num_classes=int(y.max()) + 1).to(DEVICE)
     if cfg["round"] != 0:
@@ -89,8 +73,6 @@ def build_trial(cfg, seed):
 
 
 def sensitivity_columns(model, xb, yb, cfg, seed, dp=None):
-    """sens_*: gradiente da perda (mesma definição em todos os experimentos).
-    usens_*: Δw; com DP, a parte determinística (clipping sem o ruído, que não depende de x)."""
     B, ep, lr = cfg["B"], cfg["epochs"], cfg["lr"]
     t0 = time.time()
     sens = layer_sensitivity(model, xb, yb, seed=seed)
@@ -105,11 +87,8 @@ def run_trial(cfg, seed, image_dir=None, sensitivity=False):
     X, y, model, xb, yb = build_trial(cfg, seed)
     B, ep, lr = cfg["B"], cfg["epochs"], cfg["lr"]
     dp = load_dp(cfg)
-    # Com DP, o ruído sai do gerador global, já fixado pela seed em build_trial.
     update = local_train(copy.deepcopy(model), xb, yb, B, ep, lr, dp)
     meta = make_meta(cfg, X, y, xb, yb, seed)
-    # Antes do ataque, para garantir que é o modelo do servidor intocado. O atacante ignora a
-    # DP (decisão do E3): simula SGD puro e compara com o Δw ruidoso.
     extra = sensitivity_columns(model, xb, yb, cfg, seed, dp) if sensitivity else {}
     if dp is not None:
         extra.update(noise_multiplier=dp["noise_multiplier"], max_grad_norm=dp["max_grad_norm"],
@@ -121,7 +100,7 @@ def run_trial(cfg, seed, image_dir=None, sensitivity=False):
     tempo = time.time() - t0
 
     tid = trial_id(cfg, seed)
-    if image_dir:  # original em cima, reconstrução embaixo
+    if image_dir:
         os.makedirs(image_dir, exist_ok=True)
         grade = torch.cat([xb.cpu(), x_rec.cpu()])
         torchvision.utils.save_image(grade, os.path.join(image_dir, f"{tid}_{cfg['attack']}.png"),
@@ -132,6 +111,6 @@ def run_trial(cfg, seed, image_dir=None, sensitivity=False):
         r.update(cfg, trial_id=tid, seed=seed, time_s=tempo,
                  tau=ep * math.ceil(len(xb) / B), n_classes_batch=len(yb.unique()),
                  attack_cfg=json.dumps(cfg.get("attack_cfg") or {}), **extra)
-        if sensitivity:  # a coluna gpu só entra a partir do E2, para não reescrever o e1.csv
+        if sensitivity:
             r["gpu"] = GPU
     return rows

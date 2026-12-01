@@ -1,8 +1,3 @@
-"""Sensibilidade por camada: norma de Frobenius de d(saída)/dx, estimada por Hutchinson.
-
-||J||_F^2 = E_v[ ||J v||^2 ],  v ~ N(0, I).  Só usa produtos jacobiano-vetor (torch.func.jvp),
-então não monta o jacobiano (parâmetros x pixels), que não caberia na memória da ResNet-18.
-"""
 import torch
 import torch.nn.functional as F
 from torch.func import functional_call, grad, jvp
@@ -13,7 +8,6 @@ N_PROBES = 16
 
 
 def frobenius(f, x, n_probes=N_PROBES, seed=0):
-    """f: x -> dict de tensores por camada. Devolve a norma estimada por camada e a total."""
     g = torch.Generator(device=x.device).manual_seed(seed)
     acc = None
     for _ in range(n_probes):
@@ -31,7 +25,6 @@ def _params(model):
 
 
 def layer_sensitivity(model, x, y, n_probes=N_PROBES, seed=0):
-    """Sensibilidade do gradiente da perda em relação à entrada (a métrica do SBSeg)."""
     p = _params(model)
 
     def f(xx):
@@ -40,8 +33,5 @@ def layer_sensitivity(model, x, y, n_probes=N_PROBES, seed=0):
 
 
 def update_sensitivity(model, x, y, B, epochs, lr, n_probes=N_PROBES, seed=0, clip=None):
-    """Sensibilidade da atualização Δw inteira (tau passos locais) em relação à entrada.
-
-    Com clip (DP), mede o DP-SGD sem o ruído: o ruído não depende de x."""
     return frobenius(lambda xx: functional_local_update(model, xx, y, B, epochs, lr, clip),
                      x, n_probes, seed)

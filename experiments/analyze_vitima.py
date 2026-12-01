@@ -1,17 +1,3 @@
-"""Análise do cenário "só a vítima se defende" (E3v): eixo de ruído sigma, silo e device.
-
-Uso:  .venv/bin/python experiments/analyze_vitima.py
-
-Lê results/fl_acc_vitima*.csv (acurácia por rodada dos treinos dos fl_*_vitima.yaml),
-results/e3v_silo_*.csv / results/e3v_device_*.csv (IG nas rodadas-chave, com sensibilidade) e
-results/e1.csv (limiar de sucesso). Grava:
-  results/e3v_summary.csv              uma linha por perfil x sigma x rodada atacada
-  results/figs/e3v_acuracia.{pdf,png}  acurácia na distribuição da vítima e global, por rodada
-  results/figs/e3v_ataque.{pdf,png}    SSIM do IG e sensibilidade (Δw) por sigma, uma linha por rodada
-
-sigma = -1 é a linha de base sem DP; sigma = 0 é só clipping. Acurácia final = média das
-últimas 10% das rodadas (no device ela oscila muito entre rodadas).
-"""
 import glob
 import os
 
@@ -26,12 +12,12 @@ PERFIS = {"resnet18": "Silo · ResNet-18", "cnn": "Device · CNN"}
 SIGMAS = [-1.0, 0.0, 0.01, 0.1, 1.0]
 ROTULO = {-1.0: "sem DP", 0.0: "só clipping"}
 COR = {-1.0: "#000000", 0.0: "#f0b429", 0.01: "#d1495b", 0.1: "#7a4fa3", 1.0: "#2a6f97"}
-ESTILO_LINHA = {-1.0: (0, (6, 3)), 0.0: "-", 0.01: "-", 0.1: "-", 1.0: "-"}  # sem DP = referência
-MARCADOR = {-1.0: "o", 0.0: "s", 0.01: "^", 0.1: "D", 1.0: "v"}  # redundância p/ impressão P&B
-BARRAS = ["#f2c14e", "#ee8438", "#c9485b", "#8e4f9f", "#4a5a9c"]  # rodadas, em ordem crescente
-TEXTURAS = ["", "////", "\\\\\\\\", "xxxx", "...."]  # uma por rodada
+ESTILO_LINHA = {-1.0: (0, (6, 3)), 0.0: "-", 0.01: "-", 0.1: "-", 1.0: "-"}
+MARCADOR = {-1.0: "o", 0.0: "s", 0.01: "^", 0.1: "D", 1.0: "v"}
+BARRAS = ["#f2c14e", "#ee8438", "#c9485b", "#8e4f9f", "#4a5a9c"]
+TEXTURAS = ["", "////", "\\\\\\\\", "xxxx", "...."]
 ROTULO_CURTO = {-1.0: "sem DP", 0.0: "só clip."}
-JANELA = {"resnet18": 5, "cnn": 25}  # média móvel só para a figura (device oscila)
+JANELA = {"resnet18": 5, "cnn": 25}
 
 
 def rotulo(s):
@@ -86,9 +72,6 @@ def resumo(acc, atq, thr):
 
 
 def fig_acuracia(acc):
-    """Acurácia de teste por rodada, uma curva por sigma. Mesmo eixo y (0 a 0,75) nos quatro
-    painéis. Curvas suavizadas por média móvel (silo: 5 rodadas; device: 25); a linha sem DP é a
-    referência (tracejada); poucos marcadores, escalonados, para leitura em preto e branco."""
     fig, axs = plt.subplots(2, len(PERFIS), figsize=(17, 10.5), sharey=True, sharex="col",
                             layout="constrained")
     xticks = {"resnet18": range(0, 51, 10), "cnn": range(0, 501, 100)}
@@ -121,7 +104,7 @@ def fig_acuracia(acc):
             if j == 0:
                 ax.set_ylabel(ylab, fontsize=21, labelpad=26)
     h, l = axs[0, 0].get_legend_handles_labels()
-    fig.get_layout_engine().set(rect=(0, 0, 1, 0.92))  # reserva o topo para a legenda
+    fig.get_layout_engine().set(rect=(0, 0, 1, 0.92))
     fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=len(SIGMAS),
                frameon=True, edgecolor=INK, fancybox=False, fontsize=19, columnspacing=1.2,
                handlelength=3.0)
@@ -129,7 +112,6 @@ def fig_acuracia(acc):
 
 
 def fig_ataque(s, thr):
-    """SSIM médio do IG por sigma, em barras agrupadas por rodada (mesmo estilo do E2)."""
     fig, axs = plt.subplots(1, len(PERFIS), figsize=(17, 7), sharey=True, layout="constrained")
     for j, (arch, nome) in enumerate(PERFIS.items()):
         ax = axs[j]

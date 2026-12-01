@@ -1,16 +1,11 @@
-# "Só a vítima se defende", perfil cross-silo: IG nas rodadas 10, 30 e 50 dos treinos do
-# fl_silo_vitima.yaml, com sensibilidade. A vítima (seed 0) é a mesma do treino; o atacante
-# ignora a DP. C é o mesmo dos treinos: passe --set max_grad_norm=<C>.
-# 15 unidades: 3 sem DP + 4 sigmas x 3 rodadas. Roda só na 4090.
-# Unidades sem checkpoint são puladas. NÃO reordene nem edite as grades depois de rodar.
 experiment: e3v_silo
 attacks: [ig]
 seeds: [0]
-min_targets: 30            # 1 trial já tem 128 alvos (sempre o mesmo cliente)
-sensitivity: true          # sens_* e usens_* (com DP: clipping sem o ruído)
+min_targets: 30
+sensitivity: true
 
 attack_cfg:
-  ig: {iterations: 1000}   # igual ao E3 silo
+  ig: {iterations: 1000}
 
 base:
   dataset: lfw
@@ -25,11 +20,11 @@ base:
   test_frac: 0.2
   lr: 0.1
   dp_epsilon: null
-  dp_sigma: null           # null = linha de base sem DP
-  max_grad_norm: null      # C: --set max_grad_norm=<C>
+  dp_sigma: null
+  max_grad_norm: null
   dp_delta: 1.0e-5
   fl_rounds: 50
 
 grids:
-  - {round: [10, 30, 50]}                                  # sem DP
-  - {dp_sigma: [0, 0.01, 0.1, 1], round: [10, 30, 50]}     # sigma=0: só clipping
+  - {round: [10, 30, 50]}
+  - {dp_sigma: [0, 0.01, 0.1, 1], round: [10, 30, 50]}

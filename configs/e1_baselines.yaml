@@ -1,22 +1,20 @@
-# E1: baselines (caso idealizado + validação contra a literatura)
 experiment: e1
 attacks: [dlg, idlg, ig, chance_noise, chance_mean, chance_class]
 seeds: [0, 1, 2]
-min_targets: 50            # imagens-alvo mínimas por config (somando as seeds)
+min_targets: 50
 
-# Hiperparâmetros de cada ataque (as chances não usam nada).
 attack_cfg:
-  dlg:  {iterations: 300}    # L-BFGS, como no artigo do DLG
+  dlg:  {iterations: 300}
   idlg: {iterations: 300}
-  ig:   {iterations: 10000}   # Adam; o artigo usa 24000 (reduzido por custo)
+  ig:   {iterations: 10000}
 
 base:
   dataset: lfw
-  arch: lenet_sigmoid      # referência idealizada
+  arch: lenet_sigmoid
   round: 0
   B: 1
-  epochs: 1                # n = B, então tau = epochs
-  alpha: 0.5               # Dirichlet; null = amostragem aleatória
+  epochs: 1
+  alpha: 0.5
   n_clients: 20
   lr: 0.1
   dp_epsilon: null

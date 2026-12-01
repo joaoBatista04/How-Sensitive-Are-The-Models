@@ -1,6 +1,3 @@
-# Treino FL do eixo rodada do E2 (CIFAR-100). A partição (n_clients, alpha, test_frac)
-# precisa ser igual à base do e2_relaxamento.yaml: o run_trial confere.
-# A LeNet-sigmoide deve ficar com acurácia baixa aqui (~10-20%); o E2 só precisa de pesos treinados.
 dataset: cifar100
 arch: lenet_sigmoid
 dp_epsilon: null
@@ -15,4 +12,4 @@ n_local: null
 lr: 0.1
 dp: null
 seed: 0
-save_rounds: [5, 10, 15, 20, 30]   # checkpoints já existentes não são sobrescritos
+save_rounds: [5, 10, 15, 20, 30]

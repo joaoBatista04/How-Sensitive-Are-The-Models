@@ -1,14 +1,3 @@
-"""Figura do E1: uma imagem-alvo por dataset, com a reconstrução de cada ataque e os três chutes.
-
-Uso:  .venv/bin/python experiments/fig_e1.py [--seed-lfw S] [--seed-cifar S]
-
-Lê results/e1.csv e as imagens de results/img_e1/<trial_id>_<ataque>.png (original em cima,
-reconstrução embaixo, gravadas pelo run.py com --images). Mesma seed = mesma imagem-alvo para
-todas as abordagens. Para cada dataset (LeNet-sigmoide), usa a seed pedida ou a primeira que
-tem imagem das seis abordagens.
-Linhas: LFW e CIFAR-100. Colunas: original, DLG, iDLG, IG, ruído, imagem média e mesma classe.
-Grava results/figs/e1_chutes.{pdf,png}.
-"""
 import argparse
 import os
 
@@ -16,7 +5,7 @@ import matplotlib
 import pandas as pd
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
 RES, FIGS, IMG = "results", "results/figs", "results/img_e1"
 ABORDAGENS = [("dlg", "DLG"), ("idlg", "iDLG"), ("ig", "IG"), ("chance_noise", "Ruído"),
@@ -25,7 +14,6 @@ DATASETS = [("lfw", "LFW"), ("cifar100", "CIFAR-100")]
 
 
 def recorta(path):
-    """Grade do torchvision com nrow=1 e padding 2: original em [2:34], reconstrução em [36:68]."""
     img = plt.imread(path)[..., :3]
     return img[2:34, 2:34], img[36:68, 2:34]
 
@@ -66,7 +54,6 @@ def main():
         ax.set_xticks([])
         ax.set_yticks([])
     fig.tight_layout(pad=0.3)
-    # separa os ataques dos chutes (depois do tight_layout, que move os eixos)
     x = (axs[0, 3].get_position().x1 + axs[0, 4].get_position().x0) / 2
     fig.add_artist(plt.Line2D([x, x], [0.02, 0.98], color="0.6", linewidth=1,
                               linestyle="--", transform=fig.transFigure))

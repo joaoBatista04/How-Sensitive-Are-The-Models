@@ -1,20 +1,3 @@
-"""Análise do E3: perfis realistas (silo e device), com e sem DP.
-
-Uso:  .venv/bin/python experiments/analyze_e3.py
-
-Lê results/e3_silo_*.csv, results/e3_device_*.csv, results/e1.csv (limiar de sucesso e SSIM das
-baselines de acaso) e a acurácia do FL (results/fl_accuracy.csv e fl_accuracy_device.csv).
-Grava:
-  results/e3_summary.csv  uma linha por perfil x ataque x sigma x rodada
-  results/e3_safe.csv     o menor ruído "seguro" (SSIM médio <= 0,4) por perfil, ataque e rodada
-  results/figs/e3_ruido.{pdf,png}     IG: SSIM x sigma na rodada 0 (varredura densa), com o epsilon
-  results/figs/e3_rodadas.{pdf,png}   IG: mapa de calor sigma x rodada, um por perfil
-  results/figs/e3_priv_util.{pdf,png} por sigma: pior caso do IG (em cima) e acurácia final (embaixo)
-
-"Seguro" (decisão do João): SSIM médio do ataque <= 0,4. Sigma = 0 é o caso sem DP.
-Cor = perfil em todas as figuras. O iDLG fica só nas tabelas: com B>1 a regra de rótulo repete
-um rótulo só, e ele fica em SSIM ~0,01 em todas as configs (falha por construção, como no E2).
-"""
 import glob
 import itertools
 import os
@@ -29,14 +12,14 @@ SEGURO = 0.4
 PERFIS = {"e3_silo": ("Silo · ResNet-18 (B=32, τ=20)", "resnet18", "configs/e3_silo.yaml"),
           "e3_device": ("Device · CNN (B=16, τ=4)", "cnn", "configs/e3_device.yaml")}
 ATAQUES = {"ig": ("IG", "#eb6834"), "idlg": ("iDLG", "#2a78d6")}
-SIGMAS = [0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 5]   # 0 = sem DP
-RODADAS = {"e3_silo": [0, 5, 10, 15, 30, 50],            # FL com 50 rodadas
-           "e3_device": [0, 50, 100, 150, 300, 500]}     # FL com 500 rodadas
+SIGMAS = [0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 5]
+RODADAS = {"e3_silo": [0, 5, 10, 15, 30, 50],
+           "e3_device": [0, 50, 100, 150, 300, 500]}
 CHAVES = ["experiment", "attack", "sigma", "round"]
-SIGMAS_FL = [0, 0.001, 0.003, 0.01, 0.1, 1]               # níveis com treino FL (grade grossa)
-COR_PERFIL = {"e3_silo": "#1c5cab", "e3_device": "#eb6834"}  # cor = perfil em todas as figuras
+SIGMAS_FL = [0, 0.001, 0.003, 0.01, 0.1, 1]
+COR_PERFIL = {"e3_silo": "#1c5cab", "e3_device": "#eb6834"}
 CURTO = {"e3_silo": "Silo (ResNet-18)", "e3_device": "Device (CNN)"}
-YMAX = 0.45  # os dados vão até ~0,3; o limiar de 0,4 fica visível no topo
+YMAX = 0.45
 
 
 def load():
@@ -52,8 +35,6 @@ def load():
 
 
 def load_accuracy():
-    """Acurácia de teste do FL por (arquitetura, sigma, rodada). A CNN treinou na 5060
-    (fl_accuracy_device.csv), que prevalece sobre um treino antigo dela no outro CSV."""
     partes = [pd.read_csv(f) for f in [f"{RES}/fl_accuracy.csv", f"{RES}/fl_accuracy_device.csv"]
               if os.path.exists(f)]
     acc = pd.concat(partes, ignore_index=True)
@@ -82,20 +63,17 @@ def summarize(d, acc):
             time_s=g.groupby("trial_id")["time_s"].first().mean()))
     s = pd.DataFrame(linhas)
     s["seguro"] = s["ssim"] <= SEGURO
-    # rodada final de cada arquitetura (50 no silo, 500 no device)
     final = acc[acc["round"] == acc.groupby("arch")["round"].transform("max")]
     final = final[["arch", "sigma", "test_acc"]]
     return s.merge(final.rename(columns={"test_acc": "acc_final"}), on=["arch", "sigma"], how="left")
 
 
 def safe_table(s):
-    """Menor sigma a partir do qual o ataque fica seguro em todos os ruídos maiores da grade."""
     linhas = []
     for (exp, atk, rodada), g in s.groupby(["experiment", "attack", "round"]):
         g = g.sort_values("sigma")
-        if len(g) < 2:  # só o caso sem DP: não há curva de ruído
+        if len(g) < 2:
             continue
-        # seguro neste sigma e em todos os maiores
         seguro_daqui = g["seguro"].astype(int)[::-1].cummin()[::-1].astype(bool)
         ok = g[seguro_daqui]
         sem_dp = g[g["sigma"] == 0]
@@ -111,7 +89,6 @@ def safe_table(s):
 
 
 def missing(s):
-    """Unidades dos YAMLs do E3 sem nenhum resultado."""
     feitos = {(e, a, float(sg), int(r)) for e, a, sg, r in s[CHAVES].to_numpy()}
     faltam = []
     for exp, (_, _, path) in PERFIS.items():
@@ -127,7 +104,6 @@ def missing(s):
 
 
 def eps_curto(e):
-    """Epsilon compacto para o eixo: 8.2 | 87 | 1421 | 4e4 | 6e8."""
     if pd.isna(e):
         return "∞"
     if e < 100:
@@ -151,8 +127,6 @@ def ig(s, exp):
 
 
 def plot_ruido(s, acaso):
-    """IG na rodada 0: SSIM x sigma (varredura densa), com o epsilon de 50 rodadas sob cada sigma.
-    Um painel por perfil (o epsilon de cada sigma muda com o perfil)."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharey=True, layout="constrained")
     xs = np.arange(len(SIGMAS))
     for ax, exp in zip(axes, PERFIS):
@@ -163,7 +137,7 @@ def plot_ruido(s, acaso):
         ax.vlines(xs, f["ssim_lo"], f["ssim_hi"], color=cor, linewidth=1, zorder=2)
         ax.plot(xs, f["ssim"], "-o", color=cor, linewidth=2, markersize=8,
                 markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=3)
-        for i in (0, len(xs) - 1):  # valor só nas pontas
+        for i in (0, len(xs) - 1):
             ax.annotate(f"{f['ssim'].iloc[i]:.2f}", (xs[i], f["ssim_hi"].iloc[i]), xytext=(0, 4),
                         textcoords="offset points", ha="center", fontsize=8, color=INK)
         rotulos = ["sem DP\nε = ∞"] + [f"σ = {sg:g}\nε = {eps_curto(e)}"
@@ -180,7 +154,6 @@ def plot_ruido(s, acaso):
 
 
 def plot_rodadas(s):
-    """IG: mapa de calor sigma x rodada, um por perfil. A escala de cor vai até o limiar de 0,4."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 4), layout="constrained")
     for ax, exp in zip(axes, PERFIS):
         f = ig(s, exp)
@@ -209,8 +182,6 @@ def plot_rodadas(s):
 
 
 def plot_priv_util(s, acaso):
-    """Por nível de ruído (só os que têm treino FL): o pior caso do IG entre as rodadas (em cima)
-    e a acurácia de teste do FL na rodada final (embaixo). Duas medidas, dois gráficos."""
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(8, 6.4), sharex=True, layout="constrained")
     xs = np.arange(len(SIGMAS_FL))
     for exp in PERFIS:
@@ -226,7 +197,7 @@ def plot_priv_util(s, acaso):
                         textcoords="offset points", va="center", fontsize=8, color=INK)
     for ax in (a1, a2):
         estilo(ax)
-        ax.set_xlim(-0.4, len(xs) + 0.6)  # espaço para os rótulos diretos
+        ax.set_xlim(-0.4, len(xs) + 0.6)
     a1.set_ylim(0, YMAX)
     referencias(a1, acaso, len(xs) + 0.5)
     a1.set_ylabel("SSIM do IG na pior rodada\n(vazamento)")
