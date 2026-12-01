@@ -18,13 +18,20 @@ import os
 import numpy as np
 import pandas as pd
 
-from analyze import AZUIS, FIGS, MUTED, RES, SURFACE, estilo, plt, thresholds
+from matplotlib.patches import Patch
+
+from analyze import FIGS, INK, LIMIAR, MUTED, RES, SURFACE, estilo, plt, thresholds
 
 PERFIS = {"resnet18": "Silo · ResNet-18", "cnn": "Device · CNN"}
 SIGMAS = [-1.0, 0.0, 0.01, 0.1, 1.0]
 ROTULO = {-1.0: "sem DP", 0.0: "só clipping"}
-COR = {-1.0: "#eb6834", 0.0: "#86b6ef", 0.01: "#3987e5", 0.1: "#1c5cab", 1.0: "#0d366b"}
-JANELA = {"resnet18": 1, "cnn": 25}  # média móvel só para a figura (device oscila)
+COR = {-1.0: "#000000", 0.0: "#f0b429", 0.01: "#d1495b", 0.1: "#7a4fa3", 1.0: "#2a6f97"}
+ESTILO_LINHA = {-1.0: (0, (6, 3)), 0.0: "-", 0.01: "-", 0.1: "-", 1.0: "-"}  # sem DP = referência
+MARCADOR = {-1.0: "o", 0.0: "s", 0.01: "^", 0.1: "D", 1.0: "v"}  # redundância p/ impressão P&B
+BARRAS = ["#f2c14e", "#ee8438", "#c9485b", "#8e4f9f", "#4a5a9c"]  # rodadas, em ordem crescente
+TEXTURAS = ["", "////", "\\\\\\\\", "xxxx", "...."]  # uma por rodada
+ROTULO_CURTO = {-1.0: "sem DP", 0.0: "só clip."}
+JANELA = {"resnet18": 5, "cnn": 25}  # média móvel só para a figura (device oscila)
 
 
 def rotulo(s):
@@ -79,62 +86,79 @@ def resumo(acc, atq, thr):
 
 
 def fig_acuracia(acc):
-    fig, axs = plt.subplots(2, len(PERFIS), figsize=(12, 7), sharex="col", layout="constrained")
+    """Acurácia de teste por rodada, uma curva por sigma. Mesmo eixo y (0 a 0,75) nos quatro
+    painéis. Curvas suavizadas por média móvel (silo: 5 rodadas; device: 25); a linha sem DP é a
+    referência (tracejada); poucos marcadores, escalonados, para leitura em preto e branco."""
+    fig, axs = plt.subplots(2, len(PERFIS), figsize=(17, 10.5), sharey=True, sharex="col",
+                            layout="constrained")
+    xticks = {"resnet18": range(0, 51, 10), "cnn": range(0, 501, 100)}
+    linhas = [("test_acc_vitima", "Teste do modelo global\nnas classes do\ncliente atacado"),
+              ("test_acc", "Teste do modelo global\nem todas as classes")]
     for j, (arch, nome) in enumerate(PERFIS.items()):
         g_arch = acc[acc["arch"] == arch]
-        for i, (col, ylab) in enumerate([("test_acc_vitima", "acurácia na distribuição\n"
-                                          "de classes da vítima"),
-                                         ("test_acc", "acurácia global")]):
+        for i, (col, ylab) in enumerate(linhas):
             ax = axs[i, j]
-            for s in SIGMAS:
-                g = g_arch[g_arch["sigma"] == s]
-                if len(g):
-                    ax.plot(g["round"], g[col].rolling(JANELA[arch], 1).mean(), color=COR[s],
-                            linewidth=2 if s == -1 else 1.6, label=rotulo(s))
             estilo(ax)
+            for k, s in enumerate(SIGMAS):
+                g = g_arch[g_arch["sigma"] == s]
+                if not len(g):
+                    continue
+                passo = max(1, len(g) // 6)
+                ax.plot(g["round"], g[col].rolling(JANELA[arch], 1).mean(), color=COR[s],
+                        linestyle=ESTILO_LINHA[s], linewidth=3.4, label=rotulo(s), zorder=3 + k,
+                        marker=MARCADOR[s], markersize=12, markeredgecolor="white",
+                        markeredgewidth=1.0, markevery=(k * passo // len(SIGMAS), passo))
+            ax.set_ylim(0, 0.75)
+            ax.set_yticks(np.arange(0, 0.71, 0.1))
+            ax.set_xticks(list(xticks[arch]))
+            ax.tick_params(axis="both", labelsize=22)
             if i == 0:
                 c = g_arch["max_grad_norm"].max()
-                ax.set_title(f"{nome}" + (f" · C = {c:.3g}" if pd.notna(c) else ""), fontsize=10)
+                ax.set_title(nome + (f" · C = {c:g}" if pd.notna(c) else ""), pad=14,
+                             fontsize=25)
             if i == 1:
-                ax.set_xlabel("rodada")
+                ax.set_xlabel("Rodada", fontsize=25)
             if j == 0:
-                ax.set_ylabel(ylab)
-    axs[0, -1].legend(frameon=False, fontsize=8, loc="lower right")
-    fig.text(0, -0.01, "Só a vítima aplica o DP-SGD; os outros clientes treinam sem DP. "
-             "Device: média móvel de 25 rodadas.", fontsize=8, color=MUTED, ha="left", va="top")
+                ax.set_ylabel(ylab, fontsize=21, labelpad=26)
+    h, l = axs[0, 0].get_legend_handles_labels()
+    fig.get_layout_engine().set(rect=(0, 0, 1, 0.92))  # reserva o topo para a legenda
+    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=len(SIGMAS),
+               frameon=True, edgecolor=INK, fancybox=False, fontsize=19, columnspacing=1.2,
+               handlelength=3.0)
     return fig
 
 
 def fig_ataque(s, thr):
-    paineis = [("ssim", "SSIM médio do IG"), ("usens_total", "sensibilidade de Δw (total)")]
-    fig, axs = plt.subplots(len(paineis), len(PERFIS), figsize=(12, 7), sharex=True,
-                            layout="constrained")
-    xs = {sg: k for k, sg in enumerate(SIGMAS)}
+    """SSIM médio do IG por sigma, em barras agrupadas por rodada (mesmo estilo do E2)."""
+    fig, axs = plt.subplots(1, len(PERFIS), figsize=(17, 7), sharey=True, layout="constrained")
     for j, (arch, nome) in enumerate(PERFIS.items()):
+        ax = axs[j]
+        estilo(ax)
         g_arch = s[s["arch"] == arch]
         rodadas = sorted(g_arch["round"].unique())
-        cores = AZUIS(np.linspace(0.35, 1, max(1, len(rodadas))))
-        for i, (col, ylab) in enumerate(paineis):
-            ax = axs[i, j]
-            if col not in g_arch:
-                continue
-            for r, cor in zip(rodadas, cores):
-                g = g_arch[g_arch["round"] == r].sort_values("sigma")
-                ax.plot([xs[v] for v in g["sigma"]], g[col], "-o", color=cor, linewidth=1.8,
-                        markersize=5, label=f"rodada {r}")
-            if col == "ssim":
-                ax.axhline(thr, color=MUTED, linestyle=":", linewidth=1)
-                ax.set_title(nome, fontsize=10)
-            else:
-                ax.set_yscale("log")
-            estilo(ax)
-            ax.set_xticks(range(len(SIGMAS)), [rotulo(v) for v in SIGMAS], fontsize=8)
-            if j == 0:
-                ax.set_ylabel(ylab)
-        axs[0, j].legend(frameon=False, fontsize=8)
-    fig.text(0, -0.01, f"Linha pontilhada: limiar de sucesso do E1 no LFW ({thr:.3f}). "
-             "Com DP, a sensibilidade de Δw mede o DP-SGD sem o ruído.",
-             fontsize=8, color=MUTED, ha="left", va="top")
+        cores = BARRAS[:len(rodadas)] if len(rodadas) <= len(BARRAS) else BARRAS
+        larg = 0.8 / max(1, len(rodadas))
+        ax.axhline(thr, color=LIMIAR, linestyle=(0, (4, 3)), linewidth=1.4, zorder=4)
+        for k, (r, cor) in enumerate(zip(rodadas, cores)):
+            tex = TEXTURAS[k % len(TEXTURAS)]
+            g = g_arch[g_arch["round"] == r].set_index("sigma")
+            for x, sg in enumerate(SIGMAS):
+                if sg in g.index:
+                    pos = x + (k - (len(rodadas) - 1) / 2) * larg
+                    ax.bar(pos, g.loc[sg, "ssim"], width=larg, color=cor, edgecolor=INK,
+                           hatch=tex, linewidth=0.8, zorder=3, label=f"r = {r}" if x == 0 else None)
+        ax.set_xticks(range(len(SIGMAS)), [ROTULO_CURTO.get(v, f"{v:g}") for v in SIGMAS])
+        ax.set_xlim(-0.55, len(SIGMAS) - 0.45)
+        ax.set_ylim(0, 0.75)
+        ax.set_title(nome, pad=14, fontsize=25)
+        ax.set_xlabel("σ", fontsize=26)
+        ax.tick_params(axis="both", labelsize=23)
+        ax.text(len(SIGMAS) - 0.5, thr + 0.012, f"limiar ({thr:.2f})", ha="right", va="bottom",
+                fontsize=17, color=LIMIAR)
+        ax.legend(loc="upper center", ncol=3, frameon=True, edgecolor=INK, fancybox=False,
+                  fontsize=16, columnspacing=1.0, handlelength=1.2)
+        if j == 0:
+            ax.set_ylabel("SSIM médio do IG", fontsize=25)
     return fig
 
 

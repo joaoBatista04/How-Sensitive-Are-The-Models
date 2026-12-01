@@ -1,0 +1,7 @@
+modelo,metrica,camada,n,rho
+lenet_sigmoid,grad,total,108,0.12073422397221824
+lenet_sigmoid,Δw,total,108,-0.2965789248049387
+cnn,grad,total,27,-0.315018315018315
+cnn,Δw,total,27,-0.21245421245421242
+resnet18,grad,total,16,0.10588235294117648
+resnet18,Δw,total,16,0.1764705882352941
